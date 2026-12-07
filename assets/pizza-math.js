@@ -1,0 +1,579 @@
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.PizzaMath = factory();
+}(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  var PRESETS = [
+    {
+      id: "stg24",
+      name: "Napoletana STG 24h",
+      sub: "63% idro · 260g · 6h TA + 18h frigo",
+      balls: 4, ballWeight: 260, hydration: 63, saltPct: 2.8, oilPct: 0,
+      taHours: 6, ambientC: 21, tcHours: 18, prefType: "direct", prefPct: 0,
+      flour1Name: "Tipo 00 W280", flour1W: 280, flour1Pct: 100, flour2Name: "Tipo 1", flour2W: 260,
+      preheatMin: 45, bakeTempC: 450, bakeSec: 80
+    },
+    {
+      id: "contemp48",
+      name: "Contemporanea 48h",
+      sub: "70% idro · 270g · 8h TA + 40h frigo",
+      balls: 4, ballWeight: 270, hydration: 70, saltPct: 2.7, oilPct: 0,
+      taHours: 8, ambientC: 21, tcHours: 40, prefType: "direct", prefPct: 0,
+      flour1Name: "Tipo 00 W320", flour1W: 320, flour1Pct: 85, flour2Name: "Tipo 1 W280", flour2W: 280,
+      preheatMin: 45, bakeTempC: 450, bakeSec: 90
+    },
+    {
+      id: "veloce8",
+      name: "In giornata 8h",
+      sub: "62% idro · 260g · 8h tutta a TA",
+      balls: 4, ballWeight: 260, hydration: 62, saltPct: 2.8, oilPct: 0,
+      taHours: 8, ambientC: 22, tcHours: 0, prefType: "direct", prefPct: 0,
+      flour1Name: "Tipo 00 W240", flour1W: 240, flour1Pct: 100, flour2Name: "Tipo 1", flour2W: 260,
+      preheatMin: 40, bakeTempC: 450, bakeSec: 75
+    },
+    {
+      id: "biga48",
+      name: "Contemporanea Biga 48h",
+      sub: "72% idro · Biga 40% · cornicione alto",
+      balls: 4, ballWeight: 275, hydration: 72, saltPct: 2.6, oilPct: 0,
+      taHours: 6, ambientC: 21, tcHours: 42, prefType: "biga", prefPct: 40,
+      flour1Name: "Tipo 00 W340", flour1W: 340, flour1Pct: 90, flour2Name: "Tipo 1 W280", flour2W: 280,
+      preheatMin: 45, bakeTempC: 450, bakeSec: 90
+    },
+    {
+      id: "poolish24",
+      name: "Contemporanea Poolish 24h",
+      sub: "70% idro · Poolish 40% · scioglievole",
+      balls: 4, ballWeight: 270, hydration: 70, saltPct: 2.7, oilPct: 0,
+      taHours: 6, ambientC: 21, tcHours: 18, prefType: "poolish", prefPct: 40,
+      flour1Name: "Tipo 00 W300", flour1W: 300, flour1Pct: 100, flour2Name: "Tipo 1", flour2W: 260,
+      preheatMin: 45, bakeTempC: 450, bakeSec: 85
+    }
+  ];
+
+  var TOPPING_PRESETS = [
+    {
+      id: "margherita", name: "Margherita", emoji: "🍅",
+      items: [
+        { name: "Pomodoro San Marzano", qty: 80, unit: "g" },
+        { name: "Fior di latte", qty: 90, unit: "g" },
+        { name: "Basilico fresco", qty: 4, unit: "foglie" },
+        { name: "Olio EVO", qty: 10, unit: "g" }
+      ]
+    },
+    {
+      id: "diavola", name: "Diavola", emoji: "🌶️",
+      items: [
+        { name: "Pomodoro San Marzano", qty: 80, unit: "g" },
+        { name: "Fior di latte", qty: 85, unit: "g" },
+        { name: "Salame piccante", qty: 45, unit: "g" },
+        { name: "Olio EVO", qty: 8, unit: "g" }
+      ]
+    },
+    {
+      id: "bufalina", name: "Bufalina", emoji: "🧀",
+      items: [
+        { name: "Pomodoro San Marzano", qty: 80, unit: "g" },
+        { name: "Mozzarella di bufala", qty: 100, unit: "g" },
+        { name: "Basilico fresco", qty: 5, unit: "foglie" },
+        { name: "Olio EVO", qty: 10, unit: "g" }
+      ]
+    },
+    {
+      id: "marinara", name: "Marinara", emoji: "🧄",
+      items: [
+        { name: "Pomodoro San Marzano", qty: 95, unit: "g" },
+        { name: "Aglio", qty: 1, unit: "spicchi" },
+        { name: "Origano secco", qty: 2, unit: "g" },
+        { name: "Olio EVO", qty: 12, unit: "g" }
+      ]
+    },
+    {
+      id: "mortadella", name: "Mortadella & Pistacchio", emoji: "💚",
+      items: [
+        { name: "Fior di latte", qty: 90, unit: "g" },
+        { name: "Mortadella IGP", qty: 65, unit: "g" },
+        { name: "Crema / granella pistacchio", qty: 25, unit: "g" },
+        { name: "Burrata / stracciatella", qty: 45, unit: "g" }
+      ]
+    },
+    {
+      id: "salsiccia", name: "Salsiccia & Friarielli", emoji: "🥬",
+      items: [
+        { name: "Provola affumicata", qty: 90, unit: "g" },
+        { name: "Salsiccia fresca", qty: 75, unit: "g" },
+        { name: "Friarielli", qty: 70, unit: "g" },
+        { name: "Olio EVO", qty: 8, unit: "g" }
+      ]
+    }
+  ];
+
+  function clamp(v, lo, hi) {
+    var n = Number(v);
+    if (!isFinite(n)) return lo;
+    return Math.max(lo, Math.min(hi, n));
+  }
+
+  function round1(v) { return Math.round(v * 10) / 10; }
+  function round2(v) { return Math.round(v * 100) / 100; }
+
+  /**
+   * Calcolo scientifico impasto Pizza Napoletana.
+   * Restituisce grammi esatti di farina (eventualmente blend 2 farine), acqua, sale, olio,
+   * lievito fresco e secco (conversione 3:1), e split Prefermento/Chiusura se Biga o Poolish.
+   */
+  function calculateDough(raw) {
+    var p = raw || {};
+    var balls = Math.round(clamp(p.balls != null ? p.balls : 4, 1, 30));
+    var ballWeight = Math.round(clamp(p.ballWeight != null ? p.ballWeight : 265, 160, 400));
+    var hydration = clamp(p.hydration != null ? p.hydration : 65, 50, 85);
+    var saltPct = clamp(p.saltPct != null ? p.saltPct : 2.8, 1.5, 3.8);
+    var oilPct = clamp(p.oilPct != null ? p.oilPct : 0, 0, 6);
+    var taHours = clamp(p.taHours != null ? p.taHours : 6, 1, 36);
+    var tcHours = clamp(p.tcHours != null ? p.tcHours : 18, 0, 96);
+    var ambientC = clamp(p.ambientC != null ? p.ambientC : 21, 14, 32);
+    var prefType = (p.prefType === "biga" || p.prefType === "poolish") ? p.prefType : "direct";
+    var prefPct = prefType === "direct" ? 0 : clamp(p.prefPct != null ? p.prefPct : 40, 20, 100);
+
+    var totalWeight = balls * ballWeight;
+    var factor = 1 + (hydration / 100) + (saltPct / 100) + (oilPct / 100);
+    var flour = Math.round(totalWeight / factor);
+    var water = Math.round(flour * (hydration / 100));
+    var salt = round1(flour * (saltPct / 100));
+    var oil = round1(flour * (oilPct / 100));
+
+    // Modello lievito calibrato su Napoletana (TA + contributo frigo 4°C ~16% + curva termica)
+    var effHours = taHours + tcHours * 0.16;
+    var tempFactor = Math.pow(1.13, 20 - ambientC);
+    var freshYeastPct = clamp(0.18 * (10 / Math.max(2, effHours)) * tempFactor, 0.04, 1.5);
+    var freshYeastG = round2(flour * (freshYeastPct / 100));
+    var dryYeastG = round2(freshYeastG / 3);
+
+    // Blend farine (1 o 2 farine)
+    var f1Pct = Math.round(clamp(p.flour1Pct != null ? p.flour1Pct : 100, 10, 100));
+    var f2Pct = 100 - f1Pct;
+    var f1G = Math.round(flour * (f1Pct / 100));
+    var f2G = flour - f1G;
+    var f1W = Math.round(clamp(p.flour1W != null ? p.flour1W : 280, 160, 420));
+    var f2W = Math.round(clamp(p.flour2W != null ? p.flour2W : 260, 160, 420));
+    var avgW = Math.round((f1W * f1Pct + f2W * f2Pct) / 100);
+
+    // Prefermento (Biga 45% idro, Poolish 100% idro)
+    var preferment = null;
+    if (prefType !== "direct") {
+      var pfFlour = Math.round(flour * (prefPct / 100));
+      var pfHydro = prefType === "biga" ? 0.45 : 1.0;
+      var pfWater = Math.min(water, Math.round(pfFlour * pfHydro));
+      var pfFreshYeast = prefType === "biga" ? round2(pfFlour * 0.01) : round2(Math.max(0.5, freshYeastG));
+      var closeFlour = flour - pfFlour;
+      var closeWater = water - pfWater;
+      var closeYeast = prefType === "biga" ? round2(Math.max(0, freshYeastG - pfFreshYeast * 0.25)) : 0;
+      preferment = {
+        type: prefType,
+        pct: prefPct,
+        flour: pfFlour,
+        water: pfWater,
+        freshYeastG: pfFreshYeast,
+        dryYeastG: round2(pfFreshYeast / 3),
+        closeFlour: closeFlour,
+        closeWater: closeWater,
+        closeFreshYeastG: closeYeast,
+        closeDryYeastG: round2(closeYeast / 3)
+      };
+    }
+
+    // Consiglio forza farina W in base alle ore totali
+    var totalHours = taHours + tcHours;
+    var recommendedW = totalHours >= 48 ? "300–340 W" : (totalHours >= 24 ? "270–310 W" : "230–270 W");
+
+    return {
+      balls: balls,
+      ballWeight: ballWeight,
+      totalWeight: totalWeight,
+      hydration: hydration,
+      saltPct: saltPct,
+      oilPct: oilPct,
+      taHours: taHours,
+      tcHours: tcHours,
+      totalHours: totalHours,
+      ambientC: ambientC,
+      flour: flour,
+      water: water,
+      salt: salt,
+      oil: oil,
+      freshYeastG: freshYeastG,
+      dryYeastG: dryYeastG,
+      freshYeastPct: round2(freshYeastPct),
+      blend: {
+        f1Name: String(p.flour1Name || "Tipo 00"),
+        f1Pct: f1Pct,
+        f1G: f1G,
+        f1W: f1W,
+        f2Name: String(p.flour2Name || "Tipo 1"),
+        f2Pct: f2Pct,
+        f2G: f2G,
+        f2W: f2W,
+        avgW: avgW
+      },
+      preferment: preferment,
+      recommendedW: recommendedW
+    };
+  }
+
+  /**
+   * Calcolo temperatura acqua (regola della temperatura base per planetaria o a mano).
+   * T_acqua = 3 * T_chiusura - T_ambiente - T_farina - Fattore_attrito
+   */
+  function calculateWaterTemp(raw) {
+    var p = raw || {};
+    var targetC = clamp(p.targetC != null ? p.targetC : 24, 20, 27);
+    var ambientC = clamp(p.ambientC != null ? p.ambientC : 21, 12, 35);
+    var flourC = clamp(p.flourC != null ? p.flourC : ambientC, 12, 35);
+    var mixer = p.mixer !== false; // default planetaria
+    var frictionC = p.frictionC != null ? clamp(p.frictionC, 0, 18) : (mixer ? 9 : 3);
+    var waterG = clamp(p.waterG != null ? p.waterG : 450, 50, 10000);
+
+    var waterC = round1(targetC * 3 - ambientC - flourC - frictionC);
+    var iceG = 0;
+    var advice = "";
+    if (waterC <= 4) {
+      iceG = Math.round(waterG * clamp((15 - waterC) / 95, 0.1, 0.45));
+      advice = "Acqua molto fredda: usa " + iceG + " g di ghiaccio tritato + " + (waterG - iceG) + " g di acqua fredda di frigo.";
+    } else if (waterC <= 10) {
+      advice = "Usa acqua fredda direttamente dal frigorifero (4–8 °C).";
+    } else if (waterC <= 18) {
+      advice = "Acqua fresca di rubinetto (eventualmente 15 min in frigo).";
+    } else if (waterC <= 26) {
+      advice = "Acqua a temperatura ambiente.";
+    } else {
+      advice = "Acqua tiepida (non superare mai i 35 °C per non danneggiare il lievito).";
+    }
+    return {
+      targetC: targetC,
+      ambientC: ambientC,
+      flourC: flourC,
+      frictionC: frictionC,
+      waterC: waterC,
+      iceG: iceG,
+      advice: advice
+    };
+  }
+
+  /**
+   * Genera la timeline a ritroso dall'orario desiderato di infornata.
+   */
+  function buildTimeline(dough, bakeAtMs, preheatMin) {
+    var d = dough || calculateDough({});
+    var bakeMs = Number(bakeAtMs) || (Date.now() + 24 * 3600 * 1000);
+    var preMin = Math.round(clamp(preheatMin != null ? preheatMin : 45, 15, 90));
+    var totalMs = (d.taHours + d.tcHours) * 3600 * 1000;
+    var startMs = bakeMs - totalMs;
+    var steps = [];
+
+    if (d.preferment) {
+      var prefLeadH = d.preferment.type === "biga" ? 16 : 12;
+      steps.push({
+        id: "preferment",
+        atMs: startMs - prefLeadH * 3600 * 1000,
+        title: "Prepara " + (d.preferment.type === "biga" ? "Biga" : "Poolish"),
+        detail: d.preferment.flour + "g farina + " + d.preferment.water + "g acqua + " + d.preferment.freshYeastG + "g lievito fresco."
+      });
+    }
+
+    steps.push({
+      id: "mix",
+      atMs: startMs,
+      title: "Impasto in planetaria",
+      detail: d.flour + "g farina, " + d.water + "g acqua (" + d.hydration + "%), " + d.salt + "g sale, " + d.freshYeastG + "g LDB fresco (" + d.dryYeastG + "g secco)."
+    });
+
+    steps.push({
+      id: "folds",
+      atMs: startMs + 20 * 60 * 1000,
+      title: "Pieghe di rinforzo",
+      detail: "2–3 giri di pieghe ogni 20 min fino a panetto liscio e asciutto.",
+      timerSec: 1200
+    });
+
+    if (d.tcHours > 0) {
+      var toFridgeMs = startMs + Math.min(90, Math.max(45, d.taHours * 15)) * 60 * 1000;
+      steps.push({
+        id: "fridge",
+        atMs: toFridgeMs,
+        title: "Riposo in frigo (4 °C)",
+        detail: "Metti la massa in contenitore chiuso ermeticamente per " + d.tcHours + " ore."
+      });
+      var apprettoH = Math.max(3, Math.min(6, d.taHours - 1));
+      steps.push({
+        id: "balling",
+        atMs: bakeMs - apprettoH * 3600 * 1000,
+        title: "Estrai dal frigo & Staglio",
+        detail: "Forma " + d.balls + " panetti da " + d.ballWeight + "g e lascia in appretto a " + d.ambientC + " °C."
+      });
+    } else {
+      var splitH = Math.max(2, Math.round(d.taHours * 0.5));
+      steps.push({
+        id: "balling",
+        atMs: bakeMs - splitH * 3600 * 1000,
+        title: "Staglio panetti",
+        detail: "Forma " + d.balls + " panetti da " + d.ballWeight + "g in cassetta di lievitazione."
+      });
+    }
+
+    steps.push({
+      id: "preheat",
+      atMs: bakeMs - preMin * 60 * 1000,
+      title: "Accendi forno alta temp",
+      detail: "Porta il forno a ~450 °C (" + preMin + " min prima) e prepara i condimenti a temperatura ambiente."
+    });
+
+    steps.push({
+      id: "bake",
+      atMs: bakeMs,
+      title: "Infornata!",
+      detail: "Stendi a mano, condisci e cuoci 60–90 secondi a ~450 °C.",
+      timerSec: 80
+    });
+
+    return steps;
+  }
+
+  /**
+   * Calcola la lista spesa aggregata dai gusti scelti ({ margherita: 2, diavola: 1, ... }).
+   */
+  function calculateShoppingList(counts, customPresets) {
+    var map = counts || {};
+    var all = TOPPING_PRESETS.concat(Array.isArray(customPresets) ? customPresets : []);
+    var totals = {};
+    var order = [];
+    var totalPizzas = 0;
+
+    for (var i = 0; i < all.length; i++) {
+      var pr = all[i];
+      var n = Math.max(0, Math.round(Number(map[pr.id]) || 0));
+      if (!n) continue;
+      totalPizzas += n;
+      var items = pr.items || [];
+      for (var j = 0; j < items.length; j++) {
+        var it = items[j];
+        var key = it.name + "|" + it.unit;
+        if (!totals[key]) {
+          totals[key] = { name: it.name, unit: it.unit, qty: 0 };
+          order.push(key);
+        }
+        totals[key].qty += (Number(it.qty) || 0) * n;
+      }
+    }
+
+    var list = order.map(function (k) {
+      var x = totals[k];
+      return { name: x.name, unit: x.unit, qty: Math.round(x.qty) };
+    });
+    return { totalPizzas: totalPizzas, items: list };
+  }
+
+  function preparePizzaShareCardData(entry) {
+    var e = entry || {};
+    var rating = Math.max(0, Math.min(5, Math.round(Number(e.rating) || 0)));
+    var stars = "";
+    for (var i = 0; i < 5; i++) stars += i < rating ? "★" : "☆";
+    var safeDate = String(e.dateIso || "").replace(/[^0-9-]/g, "") || "oggi";
+    return {
+      title: String(e.title || "Pizza Napoletana").slice(0, 34),
+      dateLabel: String(e.dateLabel || safeDate).toUpperCase(),
+      fileName: "pizza-" + safeDate + ".png",
+      balls: Math.max(1, Number(e.balls) || 4),
+      ballWeight: Math.max(160, Number(e.ballWeight) || 265),
+      hydration: Number(e.hydration) || 65,
+      totalHours: Number(e.totalHours) || 24,
+      taHours: Number(e.taHours) || 6,
+      tcHours: Number(e.tcHours) || 18,
+      flour: Math.round(Number(e.flour) || 640),
+      water: Math.round(Number(e.water) || 416),
+      salt: round1(Number(e.salt) || 18),
+      freshYeastG: round2(Number(e.freshYeastG) || 1),
+      bakeTempC: Number(e.bakeTempC) || 450,
+      flourLabel: String(e.flourLabel || "Tipo 00"),
+      rating: rating,
+      stars: stars,
+      note: String(e.note || "").slice(0, 120),
+      version: String(e.version || "v1.0.0")
+    };
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function renderPizzaShareCardDataUrl(entry, photoImg) {
+    if (typeof document === "undefined") return null;
+    var d = preparePizzaShareCardData(entry);
+    var W = 1080, H = 1350;
+    var canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#0b0807");
+    bg.addColorStop(0.5, "#150e0b");
+    bg.addColorStop(1, "#090706");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    var glow1 = ctx.createRadialGradient(W * 0.86, H * 0.1, 20, W * 0.86, H * 0.1, 520);
+    glow1.addColorStop(0, "rgba(239, 68, 68, 0.22)");
+    glow1.addColorStop(1, "rgba(239, 68, 68, 0)");
+    ctx.fillStyle = glow1;
+    ctx.fillRect(0, 0, W, H);
+
+    var glow2 = ctx.createRadialGradient(W * 0.14, H * 0.9, 20, W * 0.14, H * 0.9, 460);
+    glow2.addColorStop(0, "rgba(245, 158, 11, 0.16)");
+    glow2.addColorStop(1, "rgba(245, 158, 11, 0)");
+    ctx.fillStyle = glow2;
+    ctx.fillRect(0, 0, W, H);
+
+    roundRectPath(ctx, 28, 28, W - 56, H - 56, 40);
+    ctx.strokeStyle = "rgba(255,255,255,0.09)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    var fontStack = "Outfit, 'Segoe UI', system-ui, -apple-system, sans-serif";
+
+    // Header
+    ctx.beginPath();
+    ctx.arc(92, 106, 16, 0, Math.PI * 2);
+    ctx.fillStyle = "#ef4444";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(92, 106, 6, 0, Math.PI * 2);
+    ctx.fillStyle = "#faf7f2";
+    ctx.fill();
+
+    ctx.fillStyle = "#faf7f2";
+    ctx.font = "800 34px " + fontStack;
+    ctx.fillText("PIZZA", 124, 118);
+
+    ctx.fillStyle = "rgba(250, 247, 242, 0.56)";
+    ctx.font = "600 22px " + fontStack;
+    ctx.fillText(d.dateLabel, 124, 150);
+
+    // Hydration pill
+    var pill = d.hydration + "% IDRO";
+    ctx.font = "800 26px " + fontStack;
+    var pw = Math.max(190, ctx.measureText(pill).width + 54);
+    roundRectPath(ctx, W - 76 - pw, 82, pw, 56, 28);
+    ctx.fillStyle = "#ef4444";
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.fillText(pill, W - 76 - pw / 2, 119);
+    ctx.textAlign = "left";
+
+    var y = 196;
+    if (photoImg && photoImg.width && photoImg.height) {
+      var ph = 420, pwBox = W - 152;
+      ctx.save();
+      roundRectPath(ctx, 76, y, pwBox, ph, 28);
+      ctx.clip();
+      var scale = Math.max(pwBox / photoImg.width, ph / photoImg.height);
+      var dw = photoImg.width * scale, dh = photoImg.height * scale;
+      ctx.drawImage(photoImg, 76 + (pwBox - dw) / 2, y + (ph - dh) / 2, dw, dh);
+      ctx.restore();
+      roundRectPath(ctx, 76, y, pwBox, ph, 28);
+      ctx.strokeStyle = "rgba(255,255,255,0.14)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      y += ph + 36;
+    }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 54px " + fontStack;
+    ctx.fillText(d.title, 76, y + 44);
+    if (d.rating > 0) {
+      ctx.fillStyle = "#f59e0b";
+      ctx.font = "800 38px " + fontStack;
+      ctx.fillText(d.stars, 76, y + 94);
+      y += 120;
+    } else {
+      y += 74;
+    }
+
+    var kpis = [
+      { label: "MATURAZIONE", value: d.totalHours + "h", sub: d.taHours + "h TA · " + d.tcHours + "h frigo", accent: true },
+      { label: "PANETTI", value: d.balls + " × " + d.ballWeight + "g", sub: d.flourLabel, accent: false },
+      { label: "FORNO", value: d.bakeTempC + " °C", sub: "Alta temperatura", accent: false },
+      { label: "LIEVITO FRESCO", value: d.freshYeastG + " g", sub: "Farina " + d.flour + "g · Acqua " + d.water + "g", accent: false }
+    ];
+    var gw = (W - 152 - 24) / 2, gh = 148;
+    for (var k = 0; k < 4; k++) {
+      var col = k % 2, row = Math.floor(k / 2);
+      var cx = 76 + col * (gw + 24), cy = y + row * (gh + 20);
+      roundRectPath(ctx, cx, cy, gw, gh, 26);
+      ctx.fillStyle = "rgba(255,255,255,0.045)";
+      ctx.fill();
+      ctx.strokeStyle = kpis[k].accent ? "rgba(245,158,11,0.38)" : "rgba(255,255,255,0.08)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(250,247,242,0.58)";
+      ctx.font = "700 20px " + fontStack;
+      ctx.fillText(kpis[k].label, cx + 26, cy + 42);
+
+      ctx.fillStyle = kpis[k].accent ? "#f59e0b" : "#ffffff";
+      ctx.font = "800 44px " + fontStack;
+      ctx.fillText(kpis[k].value, cx + 26, cy + 96);
+
+      ctx.fillStyle = "rgba(250,247,242,0.62)";
+      ctx.font = "600 20px " + fontStack;
+      ctx.fillText(kpis[k].sub, cx + 26, cy + 128);
+    }
+
+    if (d.note) {
+      var ny = y + 2 * gh + 44;
+      if (ny < H - 150) {
+        ctx.fillStyle = "rgba(250,247,242,0.78)";
+        ctx.font = "600 24px " + fontStack;
+        ctx.fillText("“" + d.note.slice(0, 68) + (d.note.length > 68 ? "…" : "") + "”", 76, ny + 26);
+      }
+    }
+
+    // Footer
+    ctx.strokeStyle = "rgba(255,255,255,0.09)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(76, H - 108);
+    ctx.lineTo(W - 76, H - 108);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(250,247,242,0.56)";
+    ctx.font = "600 22px " + fontStack;
+    ctx.fillText("Pizza · Napoletana STG & Contemporanea", 76, H - 64);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#f59e0b";
+    ctx.font = "700 22px " + fontStack;
+    ctx.fillText(d.version, W - 76, H - 64);
+    ctx.textAlign = "left";
+
+    return { dataUrl: canvas.toDataURL("image/png"), fileName: d.fileName };
+  }
+
+  return {
+    PRESETS: PRESETS,
+    TOPPING_PRESETS: TOPPING_PRESETS,
+    calculateDough: calculateDough,
+    calculateWaterTemp: calculateWaterTemp,
+    buildTimeline: buildTimeline,
+    calculateShoppingList: calculateShoppingList,
+    preparePizzaShareCardData: preparePizzaShareCardData,
+    renderPizzaShareCardDataUrl: renderPizzaShareCardDataUrl
+  };
+}));

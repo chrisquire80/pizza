@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0807" id="metaTheme">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Pizza · Napoletana Coach</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png" type="image/png">
+  <script src="./assets/pizza-math.js?v=1.0.0"></script>
+  <style>
+    :root {
+      --bg: #0b0807;
+      --bg-grad: radial-gradient(circle at 85% 0%, rgba(239,68,68,.16), transparent 46%), radial-gradient(circle at 12% 95%, rgba(245,158,11,.12), transparent 42%);
+      --card: rgba(255,255,255,.045);
+      --card-solid: #171210;
+      --line: rgba(255,255,255,.09);
+      --fg: #faf7f2;
+      --muted: rgba(250,247,242,.62);
+      --accent: #ef4444;
+      --accent-2: #f59e0b;
+      --ok: #4ade80;
+      --bar-bg: rgba(13,10,9,.88);
+      --tabbar-h: 66px;
+      --radius: 20px;
+      --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    html[data-theme="light"] {
+      --bg: #faf6f0;
+      --bg-grad: radial-gradient(circle at 85% 0%, rgba(239,68,68,.10), transparent 45%), radial-gradient(circle at 12% 95%, rgba(245,158,11,.09), transparent 42%);
+      --card: rgba(255,255,255,.88);
+      --card-solid: #ffffff;
+      --line: rgba(28,20,16,.10);
+      --fg: #1c1410;
+      --muted: rgba(28,20,16,.62);
+      --accent: #dc2626;
+      --accent-2: #d97706;
+      --ok: #16a34a;
+      --bar-bg: rgba(250,246,240,.92);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: var(--font); min-height: 100%; }
+    body { background-image: var(--bg-grad); background-attachment: fixed; padding-bottom: calc(var(--tabbar-h) + 92px + env(safe-area-inset-bottom)); }
+    .wrap { max-width: 560px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 14px 16px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #ef4444, #f59e0b); display: grid; place-items: center; font-size: 18px; box-shadow: 0 6px 18px rgba(239,68,68,.35); }
+    h1 { margin: 0; font-size: 1.32rem; font-weight: 800; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; }
+    .ver { font-size: .72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--accent); color: #fff; letter-spacing: .01em; }
+    .eyebrow { margin: 0; font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 15px; margin-bottom: 12px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .card h2, .card h3 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 800; letter-spacing: -.01em; }
+    .card h4 { margin: 12px 0 6px; font-size: .9rem; font-weight: 700; color: var(--accent-2); }
+    .muted { color: var(--muted); font-size: .86rem; line-height: 1.45; margin: 4px 0; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; scrollbar-width: none; }
+    .pills::-webkit-scrollbar { display: none; }
+    .pill { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 999px; padding: 8px 14px; font-size: .82rem; font-weight: 700; cursor: pointer; }
+    .pill.is-on { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 4px 14px rgba(239,68,68,.3); }
+    .hero-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin: 10px 0; }
+    .kpi { background: rgba(255,255,255,.035); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+    html[data-theme="light"] .kpi { background: rgba(28,20,16,.03); }
+    .kpi span { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 700; }
+    .kpi b { display: block; font-size: 1.45rem; font-weight: 900; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpi small { display: block; font-size: .76rem; color: var(--muted); margin-top: 2px; }
+    .kpi.accent b { color: var(--accent-2); }
+    .stepper-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .step-box { background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 14px; padding: 9px 10px; }
+    .step-box label { display: block; font-size: .72rem; color: var(--muted); font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .05em; }
+    .step-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .step-row b { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+    .step-btn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font-size: 1.15rem; font-weight: 800; cursor: pointer; display: grid; place-items: center; }
+    .step-btn:active { transform: scale(.93); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    button.primary, button.secondary, button.ghost {
+      border-radius: 14px; padding: 11px 15px; font-size: .88rem; font-weight: 800; cursor: pointer; border: 1px solid transparent; transition: transform .1s ease;
+    }
+    button:active { transform: scale(.97); }
+    button.primary { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; box-shadow: 0 6px 18px rgba(239,68,68,.32); }
+    button.secondary { background: var(--card); border-color: var(--line); color: var(--fg); }
+    button.ghost { background: transparent; border-color: var(--line); color: var(--muted); }
+    button.danger { color: #f87171; border-color: rgba(248,113,113,.3); }
+    .seg { display: inline-flex; gap: 4px; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+    .seg button { border: 0; background: transparent; color: var(--muted); padding: 6px 11px; border-radius: 9px; font-size: .8rem; font-weight: 700; cursor: pointer; }
+    .seg button.is-on { background: var(--accent); color: #fff; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    input[type="text"], input[type="password"], input[type="number"], input[type="datetime-local"], textarea {
+      width: 100%; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--fg); padding: 10px 12px; font-size: .9rem; font-family: inherit;
+    }
+    html[data-theme="light"] input, html[data-theme="light"] textarea { background: #fff; }
+    .field { margin-top: 8px; }
+    .field label { display: block; font-size: .76rem; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+    .timeline-item { display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); align-items: flex-start; }
+    .timeline-item:last-child { border-bottom: 0; }
+    .tl-check { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--line); background: transparent; color: #fff; font-weight: 900; cursor: pointer; flex: 0 0 auto; display: grid; place-items: center; margin-top: 2px; }
+    .tl-check.is-done { background: var(--ok); border-color: var(--ok); color: #0b0807; }
+    .tl-time { font-size: .78rem; font-weight: 800; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+    .tl-title { font-weight: 800; font-size: .95rem; margin: 2px 0; }
+    .tl-done .tl-title, .tl-done .muted { text-decoration: line-through; opacity: .55; }
+    .shop-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+    .shop-item:last-child { border-bottom: 0; }
+    .shop-item.is-done { opacity: .48; text-decoration: line-through; }
+    .diary-photo { width: 100%; max-height: 240px; object-fit: cover; border-radius: 14px; margin: 8px 0; border: 1px solid var(--line); }
+    .stars { color: #f59e0b; font-size: 1.25rem; letter-spacing: 2px; cursor: pointer; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: .74rem; font-weight: 800; background: rgba(245,158,11,.18); color: var(--accent-2); }
+    .banner { padding: 10px 12px; border-radius: 12px; font-size: .84rem; font-weight: 700; margin-top: 8px; }
+    .banner.ok { background: rgba(74,222,128,.14); color: var(--ok); border: 1px solid rgba(74,222,128,.3); }
+    .banner.err { background: rgba(248,113,113,.14); color: #f87171; border: 1px solid rgba(248,113,113,.3); }
+    /* Floating Timer Bar */
+    .timer-bar {
+      position: fixed; left: 50%; transform: translate3d(-50%, 0, 0);
+      bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom));
+      width: min(532px, calc(100% - 24px));
+      background: var(--bar-bg); border: 1px solid rgba(239,68,68,.45);
+      border-radius: 20px; padding: 10px 14px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 30px rgba(0,0,0,.5);
+    }
+    .timer-bar[hidden] { display: none !important; }
+    .timer-val { font-size: 1.45rem; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--accent-2); }
+    .timer-acts { display: flex; gap: 6px; }
+    .timer-acts button { padding: 7px 10px; font-size: .78rem; border-radius: 10px; }
+    /* Bottom Tab Bar (centered with translate3d so GPU compositing never shifts it!) */
+    .tabbar {
+      position: fixed; left: 50%; transform: translate3d(-50%, 0, 0); bottom: 0;
+      width: min(560px, 100%);
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      background: var(--bar-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--line); z-index: 16;
+    }
+    .tab-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      min-height: 52px; border: 0; background: transparent; color: var(--muted);
+      border-radius: 14px; font-size: .7rem; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn .ic { font-size: 1.15rem; line-height: 1; }
+    .tab-btn[aria-current="page"] { background: linear-gradient(145deg, #ef4444, #dc2626); color: #fff; box-shadow: 0 4px 14px rgba(239,68,68,.3); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="brand-dot" aria-hidden="true">🍕</div>
+        <div>
+          <p class="eyebrow">NAPOLETANA COACH</p>
+          <h1>Pizza <span class="ver">v1.0.0</span></h1>
+        </div>
+      </div>
+      <button class="secondary" type="button" data-action="quick-bake-timer" style="padding:8px 12px;font-size:.8rem">🔥 80s</button>
+    </header>
+    <div id="updateHost"></div>
+    <main id="app"></main>
+  </div>
+
+  <div id="timerBar" class="timer-bar" hidden>
+    <div>
+      <p class="eyebrow" id="timerLabel">Timer</p>
+      <div class="timer-val" id="timerValue">01:20</div>
+    </div>
+    <div class="timer-acts">
+      <button class="ghost" type="button" id="timerWatchBtn" data-action="toggle-watch-only">⌚</button>
+      <button class="ghost" type="button" data-action="timer-minus">−15s</button>
+      <button class="ghost" type="button" data-action="timer-plus">+15s</button>
+      <button class="ghost" type="button" data-action="timer-stop">Stop</button>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="Sezioni">
+    <button class="tab-btn" type="button" data-tab="dough" aria-current="page"><span class="ic">🥣</span><span>Impasto</span></button>
+    <button class="tab-btn" type="button" data-tab="timeline"><span class="ic">⏱</span><span>Timeline</span></button>
+    <button class="tab-btn" type="button" data-tab="shop"><span class="ic">🛒</span><span>Spesa</span></button>
+    <button class="tab-btn" type="button" data-tab="diary"><span class="ic">📖</span><span>Diario</span></button>
+    <button class="tab-btn" type="button" data-tab="settings"><span class="ic">⚙️</span><span>Altro</span></button>
+  </nav>
+
+  <script>
+  (function () {
+    "use strict";
+    var APP_VER = "v1.0.0";
+    var PM = window.PizzaMath;
+    var KEY_STATE = "pizza-state-v1";
+    var KEY_DIARY = "pizza-diary-v1";
+
+    function native() {
+      return (typeof window !== "undefined" && window.PizzaNative) ? window.PizzaNative : null;
+    }
+    function haptic(kind) {
+      var n = native();
+      if (n && typeof n.haptic === "function") { try { n.haptic(kind || "tick"); return; } catch (e) {} }
+      try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {}
+    }
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function fmtNum(v) { return String(v).replace(".", ","); }
+
+    // Default state
+    var defaultBake = new Date(Date.now() + 24 * 3600 * 1000);
+    defaultBake.setHours(20, 30, 0, 0);
+    function toLocalInput(d) {
+      var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    var state = {
+      tab: "dough",
+      presetId: "stg24",
+      recipe: Object.assign({}, PM.PRESETS[0]),
+      yeastMode: "fresh", // fresh | dry
+      mixer: true,
+      flourC: 21,
+      targetDoughC: 24,
+      bakeAt: toLocalInput(defaultBake),
+      doneSteps: {},
+      shopCounts: { margherita: 2, diavola: 1, bufalina: 1 },
+      shopChecked: {},
+      theme: "auto",
+      watchOnly: false,
+      soundMode: "tapping",
+      soundVol: 0.9,
+      keepScreenOn: false
+    };
+    var diary = [];
+    var diaryDraft = { title: "", rating: 5, note: "", photo: "" };
+    var notice = { text: "", kind: "" };
+    var updateInfo = null;
+    var timer = { running: false, endAt: 0, total: 80, label: "Cottura" };
+
+    function loadAll() {
+      try {
+        var s = JSON.parse(localStorage.getItem(KEY_STATE) || "null");
+        if (s && typeof s === "object") {
+          state = Object.assign(state, s);
+          if (s.recipe) state.recipe = Object.assign({}, PM.PRESETS[0], s.recipe);
+        }
+      } catch (e) {}
+      try {
+        var d = JSON.parse(localStorage.getItem(KEY_DIARY) || "[]");
+        if (Array.isArray(d)) diary = d;
+      } catch (e) {}
+    }
+    function saveState() {
+      try { localStorage.setItem(KEY_STATE, JSON.stringify(state)); } catch (e) {}
+      syncNativePrefs();
+    }
+    function saveDiary() {
+      try { localStorage.setItem(KEY_DIARY, JSON.stringify(diary)); } catch (e) {}
+    }
+
+    function applyTheme() {
+      var dark = state.theme === "dark" || (state.theme === "auto" && (!window.matchMedia || window.matchMedia("(prefers-color-scheme: dark)").matches));
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      var bg = dark ? "#0b0807" : "#faf6f0";
+      var meta = document.getElementById("metaTheme");
+      if (meta) meta.setAttribute("content", bg);
+      var n = native();
+      if (n && typeof n.setTheme === "function") { try { n.setTheme(bg, dark); } catch (e) {} }
+    }
+
+    function syncNativePrefs() {
+      var n = native();
+      if (!n) return;
+      try { if (typeof n.setWatchOnly === "function") n.setWatchOnly(!!state.watchOnly); } catch (e) {}
+      try { if (typeof n.setKeepScreenOn === "function") n.setKeepScreenOn(!!state.keepScreenOn); } catch (e) {}
+    }
+
+    // Timer engine (native + web fallback)
+    function startTimer(sec, label) {
+      var s = Math.max(10, Math.round(Number(sec) || 80));
+      timer = { running: true, endAt: Date.now() + s * 1000, total: s, label: label || "Timer" };
+      var n = native();
+      if (n && typeof n.startTimer === "function") {
+        try { n.startTimer(timer.endAt, s, timer.label, state.soundMode, state.soundVol); } catch (e) {}
+      }
+      haptic("click");
+      paintTimerBar();
+    }
+    function adjustTimer(delta) {
+      if (!timer.running) return;
+      timer.endAt = Math.max(Date.now() + 2000, timer.endAt + delta * 1000);
+      timer.total = Math.max(timer.total, Math.ceil((timer.endAt - Date.now()) / 1000));
+      var n = native();
+      if (n && typeof n.adjustTimer === "function") {
+        try { n.adjustTimer(timer.endAt, timer.total, timer.label, state.soundMode, state.soundVol); } catch (e) {}
+      }
+      haptic("tick");
+      paintTimerBar();
+    }
+    function stopTimer() {
+      timer.running = false;
+      var n = native();
+      if (n && typeof n.stopTimer === "function") { try { n.stopTimer(); } catch (e) {} }
+      haptic("tick");
+      paintTimerBar();
+    }
+    function paintTimerBar() {
+      var bar = document.getElementById("timerBar");
+      if (!bar) return;
+      if (!timer.running) { bar.hidden = true; return; }
+      var left = Math.max(0, Math.ceil((timer.endAt - Date.now()) / 1000));
+      if (left <= 0) {
+        timer.running = false;
+        bar.hidden = true;
+        return;
+      }
+      bar.hidden = false;
+      var mm = Math.floor(left / 60), ss = left % 60;
+      document.getElementById("timerLabel").textContent = timer.label + (state.watchOnly ? " · ⌚ Solo Watch" : "");
+      document.getElementById("timerValue").textContent = (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
+      var wb = document.getElementById("timerWatchBtn");
+      if (wb) { wb.textContent = state.watchOnly ? "⌚ ON" : "⌚"; wb.style.color = state.watchOnly ? "#f59e0b" : ""; }
+    }
+    setInterval(function () {
+      var n = native();
+      if (n && typeof n.getTimer === "function") {
+        try {
+          var st = JSON.parse(n.getTimer() || "{}");
+          if (st.running && st.endAt > Date.now()) {
+            timer.running = true; timer.endAt = st.endAt; timer.total = st.totalSec || timer.total; timer.label = st.label || timer.label;
+          } else if (timer.running && !st.running) {
+            timer.running = false;
+          }
+        } catch (e) {}
+      }
+      if (timer.running) paintTimerBar();
+    }, 500);
+
+    // Callbacks from Android native
+    window.pizzaTelegramResult = function (raw) {
+      var r = {};
+      try { r = typeof raw === "string" ? JSON.parse(raw) : (raw || {}); } catch (e) {}
+      notice = r.ok
+        ? { text: r.action === "detect" ? ("Chat ID rilevato: " + r.chatId) : "Inviato su Telegram!", kind: "ok" }
+        : { text: r.error || "Errore Telegram.", kind: "err" };
+      render();
+    };
+    window.pizzaUpdateResult = function (raw) {
+      try { updateInfo = typeof raw === "string" ? JSON.parse(raw) : raw; } catch (e) { updateInfo = null; }
+      paintUpdateBanner();
+      if (state.tab === "settings") render();
+    };
+    function paintUpdateBanner() {
+      var host = document.getElementById("updateHost");
+      if (!host) return;
+      if (updateInfo && updateInfo.hasUpdate && updateInfo.apkUrl) {
+        host.innerHTML = '<div class="card" style="border-color:rgba(245,158,11,.45)"><div class="row-between"><div><strong>Nuova versione ' + esc(updateInfo.latest) + '</strong><p class="muted" style="margin:2px 0 0">Aggiornamento 1-tap pronto.</p></div><button class="primary" type="button" data-action="install-update">Aggiorna</button></div></div>';
+      } else {
+        host.innerHTML = "";
+      }
+    }
+
+    function fmtTime(ms) {
+      var d = new Date(ms);
+      var days = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
+      var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+      return days[d.getDay()] + " " + pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + " · " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    function stepBox(field, label, val, unit, step) {
+      return '<div class="step-box"><label>' + esc(label) + '</label><div class="step-row">' +
+        '<button class="step-btn" type="button" data-action="step" data-field="' + field + '" data-delta="' + (-step) + '">−</button>' +
+        '<b>' + esc(fmtNum(val)) + (unit ? ' ' + esc(unit) : '') + '</b>' +
+        '<button class="step-btn" type="button" data-action="step" data-field="' + field + '" data-delta="' + step + '">+</button>' +
+        '</div></div>';
+    }
+
+    function paintDoughTab() {
+      var d = PM.calculateDough(state.recipe);
+      var wt = PM.calculateWaterTemp({
+        targetC: state.targetDoughC, ambientC: state.recipe.ambientC, flourC: state.flourC,
+        mixer: state.mixer, waterG: d.water
+      });
+      var presetsHtml = PM.PRESETS.map(function (p) {
+        return '<button class="pill' + (state.presetId === p.id ? ' is-on' : '') + '" type="button" data-action="preset" data-id="' + p.id + '">' + esc(p.name) + '</button>';
+      }).join("");
+
+      var yeastPrimary = state.yeastMode === "dry"
+        ? (fmtNum(d.dryYeastG) + " g secco")
+        : (fmtNum(d.freshYeastG) + " g fresco");
+      var yeastSecondary = state.yeastMode === "dry"
+        ? ("≈ " + fmtNum(d.freshYeastG) + " g fresco")
+        : ("≈ " + fmtNum(d.dryYeastG) + " g secco");
+
+      var prefCard = "";
+      if (d.preferment) {
+        var pf = d.preferment;
+        prefCard = '<article class="card"><h3>Prefermento (' + (pf.type === "biga" ? "Biga 45%" : "Poolish 100%") + ' · ' + pf.pct + '%)</h3>' +
+          '<p class="muted"><strong>1. Prefermento:</strong> ' + pf.flour + 'g farina · ' + pf.water + 'g acqua · ' + fmtNum(state.yeastMode === "dry" ? pf.dryYeastG : pf.freshYeastG) + 'g lievito</p>' +
+          '<p class="muted"><strong>2. Chiusura:</strong> +' + pf.closeFlour + 'g farina · +' + pf.closeWater + 'g acqua · ' + fmtNum(d.salt) + 'g sale' +
+          (pf.closeFreshYeastG > 0 ? (' · +' + fmtNum(state.yeastMode === "dry" ? pf.closeDryYeastG : pf.closeFreshYeastG) + 'g lievito') : '') + '</p></article>';
+      }
+
+      var blendCard = '<article class="card"><div class="row-between"><h3>Farina &amp; Blend</h3><span class="badge">Consigliata ' + esc(d.recommendedW) + '</span></div>' +
+        '<div class="stepper-grid">' +
+        stepBox("flour1Pct", state.recipe.flour1Name + " %", d.blend.f1Pct, "%", 5) +
+        stepBox("flour1W", "Forza W farina 1", d.blend.f1W, "W", 10) +
+        '</div>' +
+        (d.blend.f2Pct > 0
+          ? '<p class="muted" style="margin-top:8px"><strong>' + d.blend.f1G + ' g</strong> ' + esc(d.blend.f1Name) + ' + <strong>' + d.blend.f2G + ' g</strong> ' + esc(d.blend.f2Name) + ' → <b>W medio ' + d.blend.avgW + '</b></p>'
+          : '<p class="muted" style="margin-top:8px">100% ' + esc(d.blend.f1Name) + ' (<strong>' + d.flour + ' g</strong> · W ' + d.blend.f1W + ')</p>') +
+        '</article>';
+
+      return '<div class="pills">' + presetsHtml + '</div>' +
+        '<article class="card">' +
+          '<div class="row-between"><h2>Ricetta Napoletana</h2><div class="seg">' +
+            '<button type="button" class="' + (state.yeastMode === "fresh" ? "is-on" : "") + '" data-action="yeast-mode" data-mode="fresh">Fresco</button>' +
+            '<button type="button" class="' + (state.yeastMode === "dry" ? "is-on" : "") + '" data-action="yeast-mode" data-mode="dry">Secco</button>' +
+          '</div></div>' +
+          '<div class="hero-grid">' +
+            '<div class="kpi"><span>Farina totale</span><b>' + d.flour + ' g</b><small>' + d.balls + ' × ' + d.ballWeight + 'g (' + d.totalWeight + 'g)</small></div>' +
+            '<div class="kpi"><span>Acqua</span><b>' + d.water + ' g</b><small>Idratazione ' + fmtNum(d.hydration) + '%</small></div>' +
+            '<div class="kpi accent"><span>Lievito (' + (state.yeastMode === "dry" ? "secco" : "fresco") + ')</span><b>' + esc(yeastPrimary) + '</b><small>' + esc(yeastSecondary) + '</small></div>' +
+            '<div class="kpi"><span>Sale' + (d.oil > 0 ? ' &amp; Olio' : '') + '</span><b>' + fmtNum(d.salt) + ' g</b><small>' + fmtNum(d.saltPct) + '%' + (d.oil > 0 ? (' · Olio ' + fmtNum(d.oil) + 'g') : '') + '</small></div>' +
+          '</div>' +
+          '<div class="stepper-grid">' +
+            stepBox("balls", "Panetti", d.balls, "", 1) +
+            stepBox("ballWeight", "Peso panetto", d.ballWeight, "g", 5) +
+            stepBox("hydration", "Idratazione", d.hydration, "%", 1) +
+            stepBox("saltPct", "Sale", d.saltPct, "%", 0.1) +
+            stepBox("taHours", "Ore a TA", d.taHours, "h", 1) +
+            stepBox("tcHours", "Ore in Frigo", d.tcHours, "h", 2) +
+            stepBox("ambientC", "Temp. Ambiente", d.ambientC, "°C", 1) +
+            stepBox("oilPct", "Olio EVO", d.oilPct, "%", 0.5) +
+          '</div>' +
+          '<div class="btn-row">' +
+            '<button class="primary" type="button" data-action="go-timeline">Pianifica Timeline ⏱</button>' +
+            '<button class="secondary" type="button" data-action="quick-save-diary">Salva nel Diario 📖</button>' +
+          '</div>' +
+        '</article>' +
+        prefCard +
+        '<article class="card"><div class="row-between"><h3>Temperatura Acqua</h3><div class="seg">' +
+          '<button type="button" class="' + (state.mixer ? "is-on" : "") + '" data-action="mixer-mode" data-mixer="1">Planetaria</button>' +
+          '<button type="button" class="' + (!state.mixer ? "is-on" : "") + '" data-action="mixer-mode" data-mixer="0">A mano</button>' +
+        '</div></div>' +
+        '<div class="hero-grid">' +
+          '<div class="kpi accent"><span>Acqua consigliata</span><b>' + fmtNum(wt.waterC) + ' °C</b><small>Chiusura target ' + wt.targetC + ' °C (attrito ' + wt.frictionC + '°)</small></div>' +
+          '<div class="kpi"><span>Ghiaccio</span><b>' + (wt.iceG > 0 ? (wt.iceG + ' g') : '0 g') + '</b><small>' + (wt.iceG > 0 ? ('+' + (d.water - wt.iceG) + 'g acqua frigo') : 'Non necessario') + '</small></div>' +
+        '</div>' +
+        '<div class="stepper-grid">' +
+          stepBox("_flourC", "Temp. Farina", state.flourC, "°C", 1) +
+          stepBox("_targetC", "Chiusura Target", state.targetDoughC, "°C", 1) +
+        '</div>' +
+        '<p class="muted" style="margin-top:8px">' + esc(wt.advice) + '</p></article>' +
+        blendCard;
+    }
+
+    function paintTimelineTab() {
+      var d = PM.calculateDough(state.recipe);
+      var bakeMs = Date.parse(state.bakeAt) || (Date.now() + 24 * 3600 * 1000);
+      var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45);
+      var rows = steps.map(function (st) {
+        var done = !!state.doneSteps[st.id];
+        return '<div class="timeline-item' + (done ? ' tl-done' : '') + '">' +
+          '<button class="tl-check' + (done ? ' is-done' : '') + '" type="button" data-action="tl-toggle" data-id="' + st.id + '">' + (done ? '✓' : '') + '</button>' +
+          '<div style="flex:1">' +
+            '<div class="tl-time">' + esc(fmtTime(st.atMs)) + '</div>' +
+            '<div class="tl-title">' + esc(st.title) + '</div>' +
+            '<p class="muted" style="margin:2px 0 0">' + esc(st.detail) + '</p>' +
+            (st.timerSec ? '<div class="btn-row" style="margin-top:6px"><button class="secondary" style="padding:6px 11px;font-size:.78rem" type="button" data-action="start-timer" data-sec="' + st.timerSec + '" data-label="' + esc(st.title) + '">▶ Avvia timer (' + (st.timerSec >= 60 ? Math.round(st.timerSec / 60) + ' min' : st.timerSec + 's') + ')</button></div>' : '') +
+          '</div></div>';
+      }).join("");
+
+      return '<article class="card"><h2>Quando vuoi infornare?</h2>' +
+        '<div class="field"><label for="bakeAtInput">Data e ora prima infornata</label>' +
+        '<input type="datetime-local" id="bakeAtInput" value="' + esc(state.bakeAt) + '"></div>' +
+        '<div class="btn-row">' +
+          '<button class="primary" type="button" data-action="schedule-alarms">🔔 Attiva notifiche Android</button>' +
+          '<button class="ghost" type="button" data-action="reset-steps">Azzera spunte</button>' +
+        '</div>' +
+        (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
+        '</article>' +
+        '<article class="card"><h3>Tabella di marcia (' + d.totalHours + 'h totali)</h3>' + rows + '</article>' +
+        '<article class="card"><h3>Timer rapidi Forno &amp; Pieghe</h3>' +
+        '<p class="muted">Funzionano sul blocco schermo, nell’Isola Dinamica e in modalità Solo Watch (Amazfit).</p>' +
+        '<div class="btn-row">' +
+          '<button class="secondary" type="button" data-action="start-timer" data-sec="60" data-label="Cottura 480°C">🔥 60s</button>' +
+          '<button class="secondary" type="button" data-action="start-timer" data-sec="80" data-label="Cottura 450°C">🔥 80s</button>' +
+          '<button class="secondary" type="button" data-action="start-timer" data-sec="90" data-label="Cottura 430°C">🔥 90s</button>' +
+          '<button class="secondary" type="button" data-action="start-timer" data-sec="1200" data-label="Pieghe">🥣 Pieghe 20m</button>' +
+        '</div></article>';
+    }
+
+    function paintShopTab() {
+      var d = PM.calculateDough(state.recipe);
+      var res = PM.calculateShoppingList(state.shopCounts);
+      var pickers = PM.TOPPING_PRESETS.map(function (t) {
+        var n = Math.max(0, Number(state.shopCounts[t.id]) || 0);
+        return '<div class="step-box"><label>' + t.emoji + ' ' + esc(t.name) + '</label><div class="step-row">' +
+          '<button class="step-btn" type="button" data-action="shop-qty" data-id="' + t.id + '" data-delta="-1">−</button>' +
+          '<b>' + n + '</b>' +
+          '<button class="step-btn" type="button" data-action="shop-qty" data-id="' + t.id + '" data-delta="1">+</button>' +
+        '</div></div>';
+      }).join("");
+
+      var listHtml = res.items.length ? res.items.map(function (it) {
+        var key = it.name;
+        var done = !!state.shopChecked[key];
+        return '<div class="shop-item' + (done ? ' is-done' : '') + '" data-action="shop-check" data-key="' + esc(key) + '">' +
+          '<span>' + (done ? '✅ ' : '⬜ ') + esc(it.name) + '</span>' +
+          '<strong class="tabular">' + it.qty + ' ' + esc(it.unit) + '</strong></div>';
+      }).join("") : '<p class="muted">Seleziona almeno un gusto sopra per generare la lista spesa.</p>';
+
+      return '<article class="card"><div class="row-between"><h2>Gusti per la pizzata</h2><span class="badge">' + res.totalPizzas + ' / ' + d.balls + ' panetti</span></div>' +
+        '<div class="stepper-grid" style="margin-top:8px">' + pickers + '</div></article>' +
+        '<article class="card"><div class="row-between"><h3>Lista spesa condimenti</h3><button class="ghost" style="padding:6px 10px;font-size:.76rem" type="button" data-action="shop-clear">Reset spunte</button></div>' +
+        listHtml +
+        '<div class="btn-row">' +
+          '<button class="secondary" type="button" data-action="shop-copy">Copia lista</button>' +
+          '<button class="secondary" type="button" data-action="shop-telegram">Invia su Telegram</button>' +
+        '</div>' +
+        (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
+        '</article>';
+    }
+
+    function paintDiaryTab() {
+      var d = PM.calculateDough(state.recipe);
+      var starBtns = "";
+      for (var i = 1; i <= 5; i++) {
+        starBtns += '<span data-action="draft-star" data-star="' + i + '">' + (i <= diaryDraft.rating ? "★" : "☆") + '</span>';
+      }
+      var listHtml = diary.length ? diary.map(function (item, idx) {
+        var stars = "";
+        for (var s = 1; s <= 5; s++) stars += s <= (item.rating || 0) ? "★" : "☆";
+        return '<article class="card">' +
+          '<div class="row-between"><div><h3>' + esc(item.title) + '</h3><p class="muted" style="margin:0">' + esc(item.dateLabel) + ' · ' + item.hydration + '% idro · ' + item.totalHours + 'h</p></div><span class="stars" style="font-size:1rem">' + stars + '</span></div>' +
+          (item.photo ? '<img class="diary-photo" src="' + item.photo + '" alt="Foto pizza">' : '') +
+          '<p class="muted">' + item.balls + ' × ' + item.ballWeight + 'g · Farina ' + item.flour + 'g · Acqua ' + item.water + 'g · LDB ' + fmtNum(item.freshYeastG) + 'g · Forno ' + item.bakeTempC + '°C</p>' +
+          (item.note ? '<p style="margin:6px 0;font-size:.9rem">' + esc(item.note) + '</p>' : '') +
+          '<div class="btn-row">' +
+            '<button class="primary" style="padding:8px 12px;font-size:.8rem" type="button" data-action="share-card" data-idx="' + idx + '">Card PNG 📸</button>' +
+            '<button class="secondary" style="padding:8px 12px;font-size:.8rem" type="button" data-action="diary-telegram" data-idx="' + idx + '">Telegram</button>' +
+            '<button class="secondary" style="padding:8px 12px;font-size:.8rem" type="button" data-action="diary-repeat" data-idx="' + idx + '">Ripeti</button>' +
+            '<button class="ghost danger" style="padding:8px 12px;font-size:.8rem" type="button" data-action="diary-delete" data-idx="' + idx + '">Elimina</button>' +
+          '</div></article>';
+      }).join("") : '<article class="card"><p class="muted">Nessuna pizzata salvata ancora. Registra la prima qui sopra per creare il tuo archivio e generare la Share Card PNG!</p></article>';
+
+      return '<article class="card"><h2>Registra pizzata</h2>' +
+        '<p class="muted">Salva ricetta corrente (' + d.balls + '×' + d.ballWeight + 'g · ' + d.hydration + '% idro · ' + d.totalHours + 'h) 100% in locale.</p>' +
+        '<div class="field"><label>Titolo</label><input type="text" id="diaryTitle" value="' + esc(diaryDraft.title || (PM.PRESETS.find(function (p) { return p.id === state.presetId; }) || { name: "Napoletana" }).name) + '"></div>' +
+        '<div class="field"><label>Valutazione</label><div class="stars">' + starBtns + '</div></div>' +
+        '<div class="field"><label>Note (cornicione, cottura, alveolatura)</label><textarea id="diaryNote" rows="2" placeholder="Es. Cornicione leggero, cottura 75s a 450°C">' + esc(diaryDraft.note) + '</textarea></div>' +
+        '<div class="field"><label>Foto pizza (opzionale, entra nella Share Card PNG)</label><input type="file" id="diaryPhotoInput" accept="image/*"></div>' +
+        (diaryDraft.photo ? '<img class="diary-photo" src="' + diaryDraft.photo + '" alt="Anteprima">' : '') +
+        '<div class="btn-row"><button class="primary" type="button" data-action="diary-save">Salva pizzata</button></div>' +
+        (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
+        '</article>' + listHtml;
+    }
+
+    function paintSettingsTab() {
+      var n = native();
+      var isl = { enabled: false, permitted: false };
+      var tg = { configured: false, hasToken: false, chatId: "" };
+      var appVer = "";
+      if (n) {
+        try { isl = JSON.parse(n.islandStatus() || "{}"); } catch (e) {}
+        try { tg = JSON.parse(n.telegramDirectStatus() || "{}"); } catch (e) {}
+        try { appVer = n.appVersion() || ""; } catch (e) {}
+      }
+      return '<article class="card"><h3>Tema &amp; Schermo</h3>' +
+        '<div class="seg">' +
+          '<button type="button" class="' + (state.theme === "auto" ? "is-on" : "") + '" data-action="theme" data-val="auto">Auto</button>' +
+          '<button type="button" class="' + (state.theme === "dark" ? "is-on" : "") + '" data-action="theme" data-val="dark">Scuro</button>' +
+          '<button type="button" class="' + (state.theme === "light" ? "is-on" : "") + '" data-action="theme" data-val="light">Chiaro</button>' +
+        '</div>' +
+        '<div class="row-between" style="margin-top:12px"><div><strong>Schermo sempre acceso</strong><p class="muted" style="margin:0">Utile mentre impasti o inforni.</p></div>' +
+        '<button class="secondary" type="button" data-action="toggle-keep-screen">' + (state.keepScreenOn ? "Attivo" : "Spento") + '</button></div></article>' +
+
+        '<article class="card"><h3>Notifiche, Solo Watch &amp; Isola Dinamica</h3>' +
+        '<div class="row-between"><div><strong>Solo Watch / Silenzioso</strong><p class="muted" style="margin:0">Muta il telefono a fine timer e notifica solo su Amazfit.</p></div>' +
+        '<button class="secondary" type="button" data-action="toggle-watch-only">' + (state.watchOnly ? "Attivo" : "Spento") + '</button></div>' +
+        (n ? '<div class="row-between" style="margin-top:12px"><div><strong>Isola Dinamica flottante</strong><p class="muted" style="margin:0">Pillola timer sopra tutte le app.</p></div>' +
+        '<button class="secondary" type="button" data-action="toggle-island">' + (isl.enabled && isl.permitted ? "Attiva" : "Spenta") + '</button></div>' : '') +
+        '</article>' +
+
+        (n ? '<article class="card"><h3>Telegram Diretto (zero Drive)</h3>' +
+        '<p class="muted">' + (tg.configured ? ('Attivo · Chat ID ' + esc(tg.chatId)) : 'Incolla il Bot Token di @BotFather (resta solo sul telefono).') + '</p>' +
+        '<div class="field"><label>Bot Token</label><input type="password" id="tgTok" placeholder="' + (tg.hasToken ? "Token salvato (lascia vuoto per mantenerlo)" : "123456789:AAH...") + '"></div>' +
+        '<div class="field"><label>Chat ID</label><input type="text" id="tgChat" inputmode="numeric" value="' + esc(tg.chatId || "") + '" placeholder="Es. 123456789"></div>' +
+        '<div class="btn-row">' +
+          '<button class="primary" type="button" data-action="tg-save">Salva</button>' +
+          '<button class="secondary" type="button" data-action="tg-detect">Rileva Chat ID</button>' +
+          (tg.configured ? '<button class="secondary" type="button" data-action="tg-test">Prova invio</button>' : '') +
+          (tg.hasToken ? '<button class="ghost danger" type="button" data-action="tg-clear">Rimuovi</button>' : '') +
+        '</div>' +
+        (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
+        '</article>' : '') +
+
+        '<article class="card"><h3>Backup locale (zero Drive)</h3>' +
+        '<p class="muted">Esporta o ripristina tutto il diario pizzate e le impostazioni in un singolo file JSON.</p>' +
+        '<div class="btn-row">' +
+          '<button class="secondary" type="button" data-action="backup-export">Esporta Backup JSON</button>' +
+          '<label class="secondary" style="display:inline-block;padding:11px 15px;border-radius:14px;border:1px solid var(--line);font-weight:800;font-size:.88rem;cursor:pointer">Importa JSON<input type="file" id="backupImport" accept="application/json" style="display:none"></label>' +
+        '</div></article>' +
+
+        (n ? '<article class="card"><h3>Aggiornamento App</h3>' +
+        '<p class="muted">Versione Android installata: <strong>' + esc(appVer || "1.0.0") + '</strong> · PWA ' + APP_VER + '</p>' +
+        '<div class="btn-row"><button class="secondary" type="button" data-action="check-update">Controlla aggiornamenti</button></div></article>' : '');
+    }
+
+    function render() {
+      var app = document.getElementById("app");
+      if (!app) return;
+      var html = "";
+      if (state.tab === "dough") html = paintDoughTab();
+      else if (state.tab === "timeline") html = paintTimelineTab();
+      else if (state.tab === "shop") html = paintShopTab();
+      else if (state.tab === "diary") html = paintDiaryTab();
+      else html = paintSettingsTab();
+      app.innerHTML = html;
+      var tabs = document.querySelectorAll(".tab-btn");
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].setAttribute("aria-current", tabs[i].getAttribute("data-tab") === state.tab ? "page" : "false");
+      }
+      paintTimerBar();
+    }
+
+    function sharePngCard(item) {
+      function go(img) {
+        var card = PM.renderPizzaShareCardDataUrl(item, img);
+        if (!card || !card.dataUrl) return;
+        var b64 = card.dataUrl.split(",")[1] || "";
+        var n = native();
+        if (n && typeof n.exportFile === "function" && b64) {
+          try { n.exportFile(card.fileName, "image/png", b64, "share"); return; } catch (e) {}
+        }
+        var a = document.createElement("a");
+        a.href = card.dataUrl; a.download = card.fileName; a.click();
+      }
+      if (item.photo) {
+        var im = new Image();
+        im.onload = function () { go(im); };
+        im.onerror = function () { go(null); };
+        im.src = item.photo;
+      } else {
+        go(null);
+      }
+    }
+
+    document.addEventListener("click", function (ev) {
+      var tabBtn = ev.target.closest("[data-tab]");
+      if (tabBtn) {
+        state.tab = tabBtn.getAttribute("data-tab");
+        notice = { text: "", kind: "" };
+        haptic("tick");
+        saveState();
+        render();
+        window.scrollTo(0, 0);
+        return;
+      }
+      var btn = ev.target.closest("[data-action]");
+      if (!btn) return;
+      var act = btn.getAttribute("data-action");
+      if (act === "preset") {
+        var p = PM.PRESETS.find(function (x) { return x.id === btn.getAttribute("data-id"); });
+        if (p) { state.presetId = p.id; state.recipe = Object.assign({}, p); saveState(); haptic("click"); render(); }
+        return;
+      }
+      if (act === "step") {
+        var f = btn.getAttribute("data-field");
+        var delta = Number(btn.getAttribute("data-delta")) || 0;
+        if (f === "_flourC") state.flourC = Math.max(12, Math.min(35, state.flourC + delta));
+        else if (f === "_targetC") state.targetDoughC = Math.max(20, Math.min(27, state.targetDoughC + delta));
+        else state.recipe[f] = Math.round(((Number(state.recipe[f]) || 0) + delta) * 10) / 10;
+        saveState(); haptic("tick"); render(); return;
+      }
+      if (act === "yeast-mode") { state.yeastMode = btn.getAttribute("data-mode"); saveState(); haptic("tick"); render(); return; }
+      if (act === "mixer-mode") { state.mixer = btn.getAttribute("data-mixer") === "1"; saveState(); haptic("tick"); render(); return; }
+      if (act === "go-timeline") { state.tab = "timeline"; saveState(); render(); window.scrollTo(0, 0); return; }
+      if (act === "quick-save-diary") { state.tab = "diary"; saveState(); render(); window.scrollTo(0, 0); return; }
+      if (act === "quick-bake-timer") { startTimer(state.recipe.bakeSec || 80, "Cottura " + (state.recipe.bakeTempC || 450) + "°C"); return; }
+      if (act === "start-timer") { startTimer(Number(btn.getAttribute("data-sec")), btn.getAttribute("data-label")); return; }
+      if (act === "timer-minus") { adjustTimer(-15); return; }
+      if (act === "timer-plus") { adjustTimer(15); return; }
+      if (act === "timer-stop") { stopTimer(); return; }
+      if (act === "toggle-watch-only") { state.watchOnly = !state.watchOnly; saveState(); haptic("tick"); paintTimerBar(); if (state.tab === "settings") render(); return; }
+      if (act === "toggle-keep-screen") { state.keepScreenOn = !state.keepScreenOn; saveState(); haptic("tick"); render(); return; }
+      if (act === "toggle-island") {
+        var nI = native();
+        if (nI && typeof nI.setIslandEnabled === "function") {
+          var cur = {}; try { cur = JSON.parse(nI.islandStatus() || "{}"); } catch (e) {}
+          nI.setIslandEnabled(!(cur.enabled && cur.permitted));
+          setTimeout(render, 400);
+        }
+        return;
+      }
+      if (act === "tl-toggle") {
+        var id = btn.getAttribute("data-id");
+        state.doneSteps[id] = !state.doneSteps[id];
+        saveState(); haptic("click"); render(); return;
+      }
+      if (act === "reset-steps") { state.doneSteps = {}; saveState(); render(); return; }
+      if (act === "schedule-alarms") {
+        var nA = native();
+        var dA = PM.calculateDough(state.recipe);
+        var bMs = Date.parse(state.bakeAt) || (Date.now() + 24 * 3600 * 1000);
+        var steps = PM.buildTimeline(dA, bMs, state.recipe.preheatMin || 45);
+        if (nA && typeof nA.scheduleSteps === "function") {
+          try {
+            nA.scheduleSteps(JSON.stringify(steps));
+            notice = { text: "Notifiche Android programmate per tutti gli step futuri!", kind: "ok" };
+          } catch (e) { notice = { text: "Errore programmazione notifiche.", kind: "err" }; }
+        } else {
+          notice = { text: "Apri l’app Android Pizza per attivare gli allarmi esatti a schermo spento.", kind: "err" };
+        }
+        render(); return;
+      }
+      if (act === "shop-qty") {
+        var sid = btn.getAttribute("data-id");
+        var sd = Number(btn.getAttribute("data-delta")) || 0;
+        state.shopCounts[sid] = Math.max(0, (Number(state.shopCounts[sid]) || 0) + sd);
+        saveState(); haptic("tick"); render(); return;
+      }
+      if (act === "shop-check") {
+        var sk = btn.getAttribute("data-key");
+        state.shopChecked[sk] = !state.shopChecked[sk];
+        saveState(); haptic("tick"); render(); return;
+      }
+      if (act === "shop-clear") { state.shopChecked = {}; saveState(); render(); return; }
+      if (act === "shop-copy" || act === "shop-telegram") {
+        var res = PM.calculateShoppingList(state.shopCounts);
+        var txt = "🍕 Lista spesa (" + res.totalPizzas + " pizze):\n" + res.items.map(function (it) { return "• " + it.name + ": " + it.qty + " " + it.unit; }).join("\n");
+        if (act === "shop-copy") {
+          try { navigator.clipboard.writeText(txt); notice = { text: "Lista copiata negli appunti!", kind: "ok" }; } catch (e) { notice = { text: "Copia non supportata.", kind: "err" }; }
+          render();
+        } else {
+          var nT = native();
+          if (nT && typeof nT.telegramDirectSend === "function") nT.telegramDirectSend(txt, "shop");
+          else { notice = { text: "Configura Telegram Diretto in Altro.", kind: "err" }; render(); }
+        }
+        return;
+      }
+      if (act === "draft-star") { diaryDraft.rating = Number(btn.getAttribute("data-star")) || 5; haptic("tick"); render(); return; }
+      if (act === "diary-save") {
+        var dS = PM.calculateDough(state.recipe);
+        var now = new Date();
+        var iso = now.toISOString().slice(0, 10);
+        var label = now.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
+        var titleEl = document.getElementById("diaryTitle");
+        var noteEl = document.getElementById("diaryNote");
+        diary.unshift({
+          id: "p-" + Date.now(),
+          dateIso: iso,
+          dateLabel: label,
+          title: (titleEl && titleEl.value.trim()) || "Pizza Napoletana",
+          rating: diaryDraft.rating,
+          note: (noteEl && noteEl.value.trim()) || "",
+          photo: diaryDraft.photo || "",
+          balls: dS.balls, ballWeight: dS.ballWeight, hydration: dS.hydration,
+          totalHours: dS.totalHours, taHours: dS.taHours, tcHours: dS.tcHours,
+          flour: dS.flour, water: dS.water, salt: dS.salt, freshYeastG: dS.freshYeastG,
+          bakeTempC: state.recipe.bakeTempC || 450,
+          flourLabel: dS.blend.f1Name + " W" + dS.blend.avgW,
+          recipeSnapshot: Object.assign({}, state.recipe)
+        });
+        saveDiary();
+        diaryDraft = { title: "", rating: 5, note: "", photo: "" };
+        notice = { text: "Pizzata salvata nel diario!", kind: "ok" };
+        haptic("heavy");
+        render(); return;
+      }
+      if (act === "share-card") {
+        var item = diary[Number(btn.getAttribute("data-idx"))];
+        if (item) { haptic("click"); sharePngCard(item); }
+        return;
+      }
+      if (act === "diary-telegram") {
+        var it2 = diary[Number(btn.getAttribute("data-idx"))];
+        var nTg = native();
+        if (it2 && nTg && typeof nTg.telegramDirectSend === "function") {
+          var msg = "🍕 <b>" + esc(it2.title) + "</b> (" + esc(it2.dateLabel) + ")\n" +
+            "💧 " + it2.hydration + "% idro · ⏱ " + it2.totalHours + "h (" + it2.taHours + "h TA / " + it2.tcHours + "h frigo)\n" +
+            "🥣 " + it2.balls + "×" + it2.ballWeight + "g · Farina " + it2.flour + "g · Acqua " + it2.water + "g · LDB " + fmtNum(it2.freshYeastG) + "g\n" +
+            "⭐ Voto: " + it2.rating + "/5" + (it2.note ? ("\n📝 " + esc(it2.note)) : "");
+          nTg.telegramDirectSend(msg, "diary");
+        }
+        return;
+      }
+      if (act === "diary-repeat") {
+        var it3 = diary[Number(btn.getAttribute("data-idx"))];
+        if (it3 && it3.recipeSnapshot) { state.recipe = Object.assign({}, state.recipe, it3.recipeSnapshot); state.tab = "dough"; saveState(); haptic("click"); render(); }
+        return;
+      }
+      if (act === "diary-delete") {
+        diary.splice(Number(btn.getAttribute("data-idx")), 1);
+        saveDiary(); render(); return;
+      }
+      if (act === "theme") { state.theme = btn.getAttribute("data-val"); saveState(); applyTheme(); render(); return; }
+      if (act === "tg-save") {
+        var nS = native(); if (!nS) return;
+        var tok = ((document.getElementById("tgTok") || {}).value || "").trim();
+        var chat = ((document.getElementById("tgChat") || {}).value || "").trim();
+        var r = JSON.parse(nS.telegramDirectSave(tok, chat, true) || "{}");
+        notice = r.ok ? { text: "Credenziali salvate sul telefono.", kind: "ok" } : { text: r.error || "Errore", kind: "err" };
+        render(); return;
+      }
+      if (act === "tg-detect") {
+        var nD = native(); if (!nD) return;
+        nD.telegramDirectDetect(((document.getElementById("tgTok") || {}).value || "").trim());
+        return;
+      }
+      if (act === "tg-test") {
+        var nTs = native(); if (!nTs) return;
+        nTs.telegramDirectSend("🍕 <b>Pizza Coach</b> · Invio diretto attivo!", "test");
+        return;
+      }
+      if (act === "tg-clear") {
+        var nCl = native(); if (!nCl) return;
+        nCl.telegramDirectClear();
+        notice = { text: "Credenziali rimosse.", kind: "ok" };
+        render(); return;
+      }
+      if (act === "backup-export") {
+        var payload = JSON.stringify({ version: APP_VER, exportedAt: new Date().toISOString(), state: state, diary: diary }, null, 2);
+        var b64 = btoa(unescape(encodeURIComponent(payload)));
+        var fname = "pizza-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        var nE = native();
+        if (nE && typeof nE.exportFile === "function") { nE.exportFile(fname, "application/json", b64, "share"); return; }
+        var a = document.createElement("a");
+        a.href = "data:application/json;charset=utf-8," + encodeURIComponent(payload);
+        a.download = fname; a.click();
+        return;
+      }
+      if (act === "check-update") {
+        var nU = native(); if (nU && typeof nU.checkUpdateNow === "function") nU.checkUpdateNow();
+        return;
+      }
+      if (act === "install-update") {
+        var nIn = native();
+        if (nIn && updateInfo && updateInfo.apkUrl) nIn.installUpdate(updateInfo.apkUrl);
+        return;
+      }
+    });
+
+    document.addEventListener("change", function (ev) {
+      if (ev.target.id === "bakeAtInput") {
+        state.bakeAt = ev.target.value;
+        saveState(); render(); return;
+      }
+      if (ev.target.id === "diaryPhotoInput" && ev.target.files && ev.target.files[0]) {
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          var img = new Image();
+          img.onload = function () {
+            var maxDim = 960;
+            var sc = Math.min(1, maxDim / Math.max(img.width, img.height));
+            var c = document.createElement("canvas");
+            c.width = Math.round(img.width * sc);
+            c.height = Math.round(img.height * sc);
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            diaryDraft.photo = c.toDataURL("image/jpeg", 0.8);
+            render();
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(ev.target.files[0]);
+        return;
+      }
+      if (ev.target.id === "backupImport" && ev.target.files && ev.target.files[0]) {
+        var r2 = new FileReader();
+        r2.onload = function (e) {
+          try {
+            var parsed = JSON.parse(e.target.result);
+            if (parsed.state) state = Object.assign(state, parsed.state);
+            if (Array.isArray(parsed.diary)) diary = parsed.diary;
+            saveState(); saveDiary(); applyTheme();
+            notice = { text: "Backup ripristinato con successo!", kind: "ok" };
+          } catch (err) {
+            notice = { text: "File JSON non valido.", kind: "err" };
+          }
+          render();
+        };
+        r2.readAsText(ev.target.files[0]);
+      }
+    });
+
+    loadAll();
+    applyTheme();
+    syncNativePrefs();
+    render();
+    var nBoot = native();
+    if (nBoot && typeof nBoot.checkUpdate === "function") { try { nBoot.checkUpdate(); } catch (e) {} }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(function () {});
+    }
+  })();
+  </script>
+</body>
+</html>

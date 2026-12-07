@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application'
+}
+
+def signingProps = new Properties()
+def signingPath = System.getenv("PIZZA_SIGNING_PROPS")
+if (signingPath && new File(signingPath).exists()) {
+    new File(signingPath).withInputStream { signingProps.load(it) }
+}
+
+android {
+    namespace 'app.pizza.coach'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'app.pizza.coach'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'START_URL', '"https://chrisquire80.github.io/pizza/"'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            if (signingProps.containsKey('storeFile')) {
+                storeFile file(signingProps['storeFile'])
+                storePassword signingProps['storePassword']
+                keyAlias signingProps['keyAlias']
+                keyPassword signingProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingProps.containsKey('storeFile')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.12.0'
+    testImplementation 'junit:junit:4.13.2'
+}
