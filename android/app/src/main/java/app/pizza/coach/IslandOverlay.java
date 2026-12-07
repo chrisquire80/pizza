@@ -38,7 +38,7 @@ final class IslandOverlay {
 
     static String statusJson(Context ctx) {
         boolean en = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", false);
-        return "{"enabled":" + en + ","permitted":" + permitted(ctx) + "}";
+        return "{\"enabled\":" + en + ",\"permitted\":" + permitted(ctx) + "}";
     }
 
     static void setEnabled(Context ctx, boolean on) {

@@ -62,7 +62,7 @@ jobs:
 
       - name: Prepare APK artifact
         run: |
-          VER=$(grep -oP "versionName '\K[^']+" android/app/build.gradle)
+          VER=$(grep -oP "versionName '\\K[^']+" android/app/build.gradle)
           APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           mkdir -p dist
           cp "$APK" "dist/pizza-${VER}.apk"

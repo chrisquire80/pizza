@@ -45,8 +45,8 @@ final class UpdateChecker {
                         }
                     }
                     boolean hasUpdate = !tag.isEmpty() && !tag.equals(BuildConfig.VERSION_NAME) && !apkUrl.isEmpty();
-                    MainActivity.notifyJs("pizzaUpdateResult", "{"hasUpdate":" + hasUpdate
-                            + ","latest":"" + tag + "","apkUrl":"" + apkUrl + ""}");
+                    MainActivity.notifyJs("pizzaUpdateResult", "{\"hasUpdate\":" + hasUpdate
+                            + ",\"latest\":\"" + tag + "\",\"apkUrl\":\"" + apkUrl + "\"}");
                 } catch (Exception ignored) {} finally { if (c != null) c.disconnect(); }
             }
         }, "pizza-update").start();

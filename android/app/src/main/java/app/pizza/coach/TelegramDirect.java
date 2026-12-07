@@ -14,9 +14,9 @@ import java.util.regex.Pattern;
 
 final class TelegramDirect {
     private static final String PREFS = "pizza_tg_direct";
-    private static final Pattern TOKEN_RE = Pattern.compile("^\d{6,15}:[A-Za-z0-9_-]{20,80}$");
-    private static final Pattern CHAT_RE = Pattern.compile("^-?\d{5,20}$");
-    private static final Pattern UPDATE_CHAT_RE = Pattern.compile(""chat"\s*:\s*\{[^\}]*?"id"\s*:\s*(-?\d{5,20})");
+    private static final Pattern TOKEN_RE = Pattern.compile("^\\d{6,15}:[A-Za-z0-9_-]{20,80}$");
+    private static final Pattern CHAT_RE = Pattern.compile("^-?\\d{5,20}$");
+    private static final Pattern UPDATE_CHAT_RE = Pattern.compile("\"chat\"\\s*:\\s*\\{[^\\}]*?\"id\"\\s*:\\s*(-?\\d{5,20})");
 
     private TelegramDirect() {}
 
@@ -26,19 +26,19 @@ final class TelegramDirect {
     static String statusJson(Context ctx) {
         SharedPreferences p = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String tok = p.getString("tok", ""), chat = p.getString("chat", "");
-        return "{"configured":" + (isValidToken(tok) && isValidChatId(chat))
-                + ","hasToken":" + isValidToken(tok)
-                + ","chatId":"" + esc(chat) + ""}";
+        return "{\"configured\":" + (isValidToken(tok) && isValidChatId(chat))
+                + ",\"hasToken\":" + isValidToken(tok)
+                + ",\"chatId\":\"" + esc(chat) + "\"}";
     }
 
     static String saveConfig(Context ctx, String token, String chatId, boolean auto) {
         SharedPreferences p = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String tok = (token == null || token.trim().isEmpty()) ? p.getString("tok", "") : token.trim();
         String chat = chatId == null ? "" : chatId.trim();
-        if (!tok.isEmpty() && !isValidToken(tok)) return "{"ok":false,"error":"Token non valido."}";
-        if (!chat.isEmpty() && !isValidChatId(chat)) return "{"ok":false,"error":"Chat ID non valido."}";
+        if (!tok.isEmpty() && !isValidToken(tok)) return "{\"ok\":false,\"error\":\"Token non valido.\"}";
+        if (!chat.isEmpty() && !isValidChatId(chat)) return "{\"ok\":false,\"error\":\"Chat ID non valido.\"}";
         p.edit().putString("tok", tok).putString("chat", chat).putBoolean("auto", auto).apply();
-        return "{"ok":true}";
+        return "{\"ok\":true}";
     }
 
     static void clearConfig(Context ctx) {
@@ -52,7 +52,7 @@ final class TelegramDirect {
                 SharedPreferences p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
                 String tok = (maybeToken == null || maybeToken.trim().isEmpty()) ? p.getString("tok", "") : maybeToken.trim();
                 if (!isValidToken(tok)) {
-                    MainActivity.notifyJs("pizzaTelegramResult", "{"ok":false,"action":"detect","error":"Inserisci prima il Bot Token."}");
+                    MainActivity.notifyJs("pizzaTelegramResult", "{\"ok\":false,\"action\":\"detect\",\"error\":\"Inserisci prima il Bot Token.\"}");
                     return;
                 }
                 HttpURLConnection c = null;
@@ -62,13 +62,13 @@ final class TelegramDirect {
                     String body = read(c.getResponseCode() < 300 ? c.getInputStream() : c.getErrorStream());
                     String cid = extractChatId(body);
                     if (cid == null) {
-                        MainActivity.notifyJs("pizzaTelegramResult", "{"ok":false,"action":"detect","error":"Scrivi /start al bot su Telegram e riprova."}");
+                        MainActivity.notifyJs("pizzaTelegramResult", "{\"ok\":false,\"action\":\"detect\",\"error\":\"Scrivi /start al bot su Telegram e riprova.\"}");
                         return;
                     }
                     p.edit().putString("tok", tok).putString("chat", cid).apply();
-                    MainActivity.notifyJs("pizzaTelegramResult", "{"ok":true,"action":"detect","chatId":"" + esc(cid) + ""}");
+                    MainActivity.notifyJs("pizzaTelegramResult", "{\"ok\":true,\"action\":\"detect\",\"chatId\":\"" + esc(cid) + "\"}");
                 } catch (Exception e) {
-                    MainActivity.notifyJs("pizzaTelegramResult", "{"ok":false,"action":"detect","error":"Errore rete Telegram."}");
+                    MainActivity.notifyJs("pizzaTelegramResult", "{\"ok\":false,\"action\":\"detect\",\"error\":\"Errore rete Telegram.\"}");
                 } finally { if (c != null) c.disconnect(); }
             }
         }, "tg-detect").start();
@@ -81,7 +81,7 @@ final class TelegramDirect {
                 SharedPreferences p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
                 String tok = p.getString("tok", ""), chat = p.getString("chat", "");
                 if (!isValidToken(tok) || !isValidChatId(chat)) {
-                    MainActivity.notifyJs("pizzaTelegramResult", "{"ok":false,"error":"Configura Bot Token e Chat ID in Altro."}");
+                    MainActivity.notifyJs("pizzaTelegramResult", "{\"ok\":false,\"error\":\"Configura Bot Token e Chat ID in Altro.\"}");
                     return;
                 }
                 HttpURLConnection c = null;
@@ -93,9 +93,9 @@ final class TelegramDirect {
                     byte[] body = buildPayload(chat, text).getBytes(StandardCharsets.UTF_8);
                     try (OutputStream os = c.getOutputStream()) { os.write(body); }
                     boolean ok = c.getResponseCode() >= 200 && c.getResponseCode() < 300;
-                    MainActivity.notifyJs("pizzaTelegramResult", ok ? "{"ok":true}" : "{"ok":false,"error":"Invio rifiutato da Telegram."}");
+                    MainActivity.notifyJs("pizzaTelegramResult", ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"Invio rifiutato da Telegram.\"}");
                 } catch (Exception e) {
-                    MainActivity.notifyJs("pizzaTelegramResult", "{"ok":false,"error":"Connessione a Telegram non riuscita."}");
+                    MainActivity.notifyJs("pizzaTelegramResult", "{\"ok\":false,\"error\":\"Connessione a Telegram non riuscita.\"}");
                 } finally { if (c != null) c.disconnect(); }
             }
         }, "tg-send").start();
@@ -104,7 +104,7 @@ final class TelegramDirect {
     static String buildPayload(String chatId, String text) {
         String t = text == null ? "" : text.trim();
         if (t.length() > 3900) t = t.substring(0, 3899) + "…";
-        return "{"chat_id":"" + esc(chatId) + "","text":"" + esc(t) + "","parse_mode":"HTML"}";
+        return "{\"chat_id\":\"" + esc(chatId) + "\",\"text\":\"" + esc(t) + "\",\"parse_mode\":\"HTML\"}";
     }
 
     static String extractChatId(String json) {
@@ -127,7 +127,6 @@ final class TelegramDirect {
 
     private static String esc(String s) {
         if (s == null) return "";
-        return s.replace("\", "\\").replace(""", "\"").replace("
-", "\n").replace("", "");
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
     }
 }

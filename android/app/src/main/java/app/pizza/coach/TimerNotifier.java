@@ -113,9 +113,9 @@ final class TimerNotifier {
         boolean running = p.getBoolean("running", false);
         long endAt = p.getLong("endAt", 0);
         if (running && endAt <= System.currentTimeMillis()) running = false;
-        return "{"running":" + running + ","endAt":" + endAt
-                + ","totalSec":" + p.getInt("totalSec", 80)
-                + ","label":"" + (p.getString("label", "Timer")).replace(""", "") + ""}";
+        return "{\"running\":" + running + ",\"endAt\":" + endAt
+                + ",\"totalSec\":" + p.getInt("totalSec", 80)
+                + ",\"label\":\"" + (p.getString("label", "Timer")).replace("\"", "") + "\"}";
     }
 
     private static void postCountdown(Context ctx, long endAt, String label) {
