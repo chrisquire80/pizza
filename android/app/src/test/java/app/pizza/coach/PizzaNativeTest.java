@@ -27,6 +27,6 @@ public class PizzaNativeTest {
         assertTrue(TelegramDirect.isValidToken("123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"));
         assertFalse(TelegramDirect.isValidToken("bad"));
         assertTrue(TelegramDirect.isValidChatId("987654321"));
-        assertEquals("444555666", TelegramDirect.extractChatId("{\\"ok\\":true,\\"result\\":[{\\"message\\":{\\"chat\\":{\\"id\\":444555666}}}]}"));
+        assertEquals("444555666", TelegramDirect.extractChatId("{\"ok\":true,\"result\":[{\"message\":{\"chat\":{\"id\":444555666}}}]}"));
     }
 }
