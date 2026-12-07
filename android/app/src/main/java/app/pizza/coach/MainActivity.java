@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setDatabaseEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        try { webView.clearCache(true); } catch (Exception ignored) {}
 
         webView.addJavascriptInterface(new NativeBridge(this), "PizzaNative");
         webView.setWebViewClient(new WebViewClient());
@@ -131,6 +132,19 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {}
             }
         }, "pizza-export").start();
+    }
+
+    void hardReload() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (webView != null) {
+                        webView.clearCache(true);
+                        webView.loadUrl(BuildConfig.START_URL);
+                    }
+                } catch (Exception ignored) {}
+            }
+        });
     }
 
     static void notifyJs(final String fn, final String payload) {

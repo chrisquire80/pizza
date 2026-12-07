@@ -8,7 +8,7 @@ import android.os.VibratorManager;
 import android.webkit.JavascriptInterface;
 
 final class NativeBridge {
-    static final int API_VERSION = 1;
+    static final int API_VERSION = 2;
     private final MainActivity activity;
     private final Context app;
 
@@ -56,6 +56,7 @@ final class NativeBridge {
     @JavascriptInterface public void checkUpdate() { UpdateChecker.checkAsync(app); }
     @JavascriptInterface public void checkUpdateNow() { UpdateChecker.checkAsync(app); }
     @JavascriptInterface public void installUpdate(String url) { UpdateChecker.downloadAndInstall(app, url); }
+    @JavascriptInterface public void hardReload() { activity.hardReload(); }
 
     @JavascriptInterface
     public void haptic(String kind) {

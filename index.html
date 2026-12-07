@@ -933,6 +933,8 @@
         return;
       }
       if (act === "reload-web") {
+        var nR = native();
+        if (nR && typeof nR.hardReload === "function") { nR.hardReload(); return; }
         if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
           navigator.serviceWorker.getRegistration().then(function (r) { return r ? r.update() : null; }).finally(function () { location.reload(); });
         } else { location.reload(); }
