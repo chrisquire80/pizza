@@ -126,13 +126,13 @@
   function calculateDough(raw) {
     var p = raw || {};
     var balls = Math.round(clamp(p.balls != null ? p.balls : 4, 1, 30));
-    var ballWeight = Math.round(clamp(p.ballWeight != null ? p.ballWeight : 265, 160, 400));
-    var hydration = clamp(p.hydration != null ? p.hydration : 65, 50, 85);
-    var saltPct = clamp(p.saltPct != null ? p.saltPct : 2.8, 1.5, 3.8);
-    var oilPct = clamp(p.oilPct != null ? p.oilPct : 0, 0, 6);
-    var taHours = clamp(p.taHours != null ? p.taHours : 6, 1, 36);
+    var ballWeight = Math.round(clamp(p.ballWeight != null ? p.ballWeight : 265, 160, 1500));
+    var hydration = clamp(p.hydration != null ? p.hydration : 65, 50, 95);
+    var saltPct = clamp(p.saltPct != null ? p.saltPct : 2.8, 1.5, 4.0);
+    var oilPct = clamp(p.oilPct != null ? p.oilPct : 0, 0, 8);
+    var taHours = clamp(p.taHours != null ? p.taHours : 6, 1, 48);
     var tcHours = clamp(p.tcHours != null ? p.tcHours : 18, 0, 96);
-    var ambientC = clamp(p.ambientC != null ? p.ambientC : 21, 14, 32);
+    var ambientC = round1(clamp(p.ambientC != null ? p.ambientC : 21, 14, 34));
     var prefType = (p.prefType === "biga" || p.prefType === "poolish") ? p.prefType : "direct";
     var prefPct = prefType === "direct" ? 0 : clamp(p.prefPct != null ? p.prefPct : 40, 20, 100);
 
@@ -143,12 +143,14 @@
     var salt = round1(flour * (saltPct / 100));
     var oil = round1(flour * (oilPct / 100));
 
-    // Modello lievito calibrato su Napoletana (TA + contributo frigo 4°C ~16% + curva termica)
-    var effHours = taHours + tcHours * 0.16;
-    var tempFactor = Math.pow(1.13, 20 - ambientC);
-    var freshYeastPct = clamp(0.18 * (10 / Math.max(2, effHours)) * tempFactor, 0.04, 1.5);
+    // Modello lievito calibrato su PizzApp (LBF fresco, LSA secco attivo = 40% LBF, LSI secco istantaneo = 33.3% LBF)
+    var effHours = taHours + tcHours * 0.14;
+    var tempFactor = Math.pow(1.14, 20 - ambientC);
+    var freshYeastPct = clamp(0.39 * (10 / Math.max(2, effHours)) * tempFactor, 0.05, 2.5);
     var freshYeastG = round2(flour * (freshYeastPct / 100));
-    var dryYeastG = round2(freshYeastG / 3);
+    var lsaYeastG = round2(freshYeastG * 0.40);
+    var lsiYeastG = round2(freshYeastG / 3);
+    var dryYeastG = lsiYeastG;
 
     // Blend farine (1 o 2 farine)
     var f1Pct = Math.round(clamp(p.flour1Pct != null ? p.flour1Pct : 100, 10, 100));
@@ -203,6 +205,8 @@
       salt: salt,
       oil: oil,
       freshYeastG: freshYeastG,
+      lsaYeastG: lsaYeastG,
+      lsiYeastG: lsiYeastG,
       dryYeastG: dryYeastG,
       freshYeastPct: round2(freshYeastPct),
       blend: {
@@ -566,10 +570,37 @@
     return { dataUrl: canvas.toDataURL("image/png"), fileName: d.fileName };
   }
 
+  function calculateTegliaWeight(widthCm, depthCm, density) {
+    var w = clamp(widthCm != null ? widthCm : 40, 15, 70);
+    var d = clamp(depthCm != null ? depthCm : 30, 15, 70);
+    var dens = clamp(density != null ? density : 0.65, 0.45, 0.9);
+    return Math.round((w * d * dens) / 5) * 5;
+  }
+
+  function getDoughWarnings(raw, style) {
+    var p = raw || {};
+    var isTeglia = style === "teglia";
+    var w = {};
+    if (Number(p.hydration) >= (isTeglia ? 85 : 75)) {
+      w.hydration = isTeglia
+        ? "Idratazione molto alta (≥85%): usa farina forte (W330+) e acqua molto fredda."
+        : "Idratazione molto alta (≥75%): gestione delicata in stesura, serve farina forte (W320+).";
+    }
+    if (Number(p.saltPct) >= 3.1) {
+      w.saltPct = "Sale sopra il 3,1%: impasto molto saporito e lievitazione leggermente rallentata.";
+    }
+    if (Number(p.ambientC) >= 27) {
+      w.ambientC = "Ambiente caldo (≥27 °C): riduci i tempi a TA o usa acqua di frigo/ghiaccio.";
+    }
+    return w;
+  }
+
   return {
     PRESETS: PRESETS,
     TOPPING_PRESETS: TOPPING_PRESETS,
     calculateDough: calculateDough,
+    calculateTegliaWeight: calculateTegliaWeight,
+    getDoughWarnings: getDoughWarnings,
     calculateWaterTemp: calculateWaterTemp,
     buildTimeline: buildTimeline,
     calculateShoppingList: calculateShoppingList,

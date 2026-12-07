@@ -10,8 +10,24 @@ test("STG 24h dough math computes balanced flour, water, salt, and 3:1 fresh/dry
   const d = PM.calculateDough(PM.PRESETS[0]);
   assert.strictEqual(d.totalWeight, 1040);
   assert.ok(Math.abs(d.flour + d.water + Math.round(d.salt) - d.totalWeight) <= 3);
-  assert.ok(d.freshYeastG > 0.6 && d.freshYeastG < 2.2, "got " + d.freshYeastG);
-  assert.ok(Math.abs(d.freshYeastG / 3 - d.dryYeastG) <= 0.02);
+  assert.ok(d.freshYeastG > 1.2 && d.freshYeastG < 3.5, "got " + d.freshYeastG);
+  assert.ok(Math.abs(d.freshYeastG / 3 - d.lsiYeastG) <= 0.02);
+  assert.ok(Math.abs(d.freshYeastG * 0.4 - d.lsaYeastG) <= 0.02);
+});
+
+test("PizzApp reference calibration (3x350g, 80%, 2.6% salt, 9h @ 20.5C -> 575g/460g/15g/0.93g LSA)", () => {
+  const d = PM.calculateDough({
+    balls: 3, ballWeight: 350, hydration: 80, saltPct: 2.6, oilPct: 0,
+    taHours: 9, tcHours: 0, ambientC: 20.5
+  });
+  assert.strictEqual(d.totalWeight, 1050);
+  assert.strictEqual(d.flour, 575);
+  assert.strictEqual(d.water, 460);
+  assert.strictEqual(d.salt, 15);
+  assert.ok(Math.abs(d.lsaYeastG - 0.93) <= 0.05, "expected ~0.93g LSA, got " + d.lsaYeastG);
+  const w = PM.getDoughWarnings({ hydration: 80, saltPct: 2.6, ambientC: 20.5 }, "napoletana");
+  assert.ok(w.hydration);
+  assert.strictEqual(PM.calculateTegliaWeight(40, 30, 0.65), 780);
 });
 
 test("Contemporanea 48h uses less yeast than 8h same-day dough", () => {

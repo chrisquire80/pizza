@@ -8,7 +8,7 @@
   <title>Pizza · Napoletana Coach</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <script src="./assets/pizza-math.js?v=1.0.0"></script>
+  <script src="./assets/pizza-math.js?v=1.1.0"></script>
   <style>
     :root {
       --bg: #0b0807;
@@ -70,6 +70,18 @@
     .step-box label { display: block; font-size: .72rem; color: var(--muted); font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .05em; }
     .step-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .step-row b { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+    .step-row b.is-warn { color: #f87171; }
+    .warn-pill { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; color: #f87171; font-weight: 700; margin-top: 6px; }
+    .sticky-doses { position: sticky; top: 8px; z-index: 12; background: var(--bar-bg); border: 1px solid rgba(239,68,68,.38); box-shadow: 0 10px 26px rgba(0,0,0,.42); }
+    .doses-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+    .dose-chip { background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px; padding: 7px 6px; text-align: center; }
+    html[data-theme="light"] .dose-chip { background: rgba(28,20,16,.04); }
+    .dose-chip span { display: block; font-size: .64rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+    .dose-chip b { display: block; font-size: .98rem; font-weight: 900; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .dose-chip.hi b { color: var(--accent-2); }
+    .style-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; }
+    .style-tabs button { border: 0; background: transparent; color: var(--muted); padding: 9px 10px; border-radius: 10px; font-weight: 800; font-size: .86rem; cursor: pointer; }
+    .style-tabs button.is-on { background: var(--accent); color: #fff; box-shadow: 0 4px 12px rgba(239,68,68,.3); }
     .step-btn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font-size: 1.15rem; font-weight: 800; cursor: pointer; display: grid; place-items: center; }
     .step-btn:active { transform: scale(.93); }
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -147,7 +159,7 @@
         <div class="brand-dot" aria-hidden="true">🍕</div>
         <div>
           <p class="eyebrow">NAPOLETANA COACH</p>
-          <h1>Pizza <span class="ver">v1.0.0</span></h1>
+          <h1>Pizza <span class="ver">v1.1.0</span></h1>
         </div>
       </div>
       <button class="secondary" type="button" data-action="quick-bake-timer" style="padding:8px 12px;font-size:.8rem">🔥 80s</button>
@@ -180,7 +192,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.0.0";
+    var APP_VER = "v1.1.0";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -208,9 +220,13 @@
 
     var state = {
       tab: "dough",
+      style: "napoletana", // napoletana | teglia
+      tegliaW: 40,
+      tegliaD: 30,
+      tegliaDensity: 0.65,
       presetId: "stg24",
       recipe: Object.assign({}, PM.PRESETS[0]),
-      yeastMode: "fresh", // fresh | dry
+      yeastMode: "lbf", // lbf | lsa | lsi
       mixer: true,
       flourC: 21,
       targetDoughC: 24,
@@ -360,72 +376,109 @@
       return days[d.getDay()] + " " + pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + " · " + pad(d.getHours()) + ":" + pad(d.getMinutes());
     }
 
-    function stepBox(field, label, val, unit, step) {
-      return '<div class="step-box"><label>' + esc(label) + '</label><div class="step-row">' +
+    function stepBox(field, label, val, unit, step, warn) {
+      return '<div class="step-box"><label>' + esc(label) + (warn ? ' <span style="color:#f87171">ⓘ</span>' : '') + '</label><div class="step-row">' +
         '<button class="step-btn" type="button" data-action="step" data-field="' + field + '" data-delta="' + (-step) + '">−</button>' +
-        '<b>' + esc(fmtNum(val)) + (unit ? ' ' + esc(unit) : '') + '</b>' +
+        '<b class="' + (warn ? 'is-warn' : '') + '">' + esc(fmtNum(val)) + (unit ? ' ' + esc(unit) : '') + '</b>' +
         '<button class="step-btn" type="button" data-action="step" data-field="' + field + '" data-delta="' + step + '">+</button>' +
         '</div></div>';
     }
 
+    function activeYeast(d) {
+      var m = state.yeastMode;
+      if (m === "dry") m = "lsi";
+      if (m === "fresh") m = "lbf";
+      if (m === "lsa") return { code: "LSA", name: "Secco attivo", g: d.lsaYeastG, alt: "LBF " + fmtNum(d.freshYeastG) + "g · LSI " + fmtNum(d.lsiYeastG) + "g" };
+      if (m === "lsi") return { code: "LSI", name: "Secco istantaneo", g: d.lsiYeastG, alt: "LBF " + fmtNum(d.freshYeastG) + "g · LSA " + fmtNum(d.lsaYeastG) + "g" };
+      return { code: "LBF", name: "Fresco", g: d.freshYeastG, alt: "LSA " + fmtNum(d.lsaYeastG) + "g · LSI " + fmtNum(d.lsiYeastG) + "g" };
+    }
+
     function paintDoughTab() {
+      var isTeglia = state.style === "teglia";
+      if (isTeglia) {
+        state.recipe.ballWeight = PM.calculateTegliaWeight(state.tegliaW, state.tegliaD, state.tegliaDensity);
+      }
       var d = PM.calculateDough(state.recipe);
+      var warns = PM.getDoughWarnings(state.recipe, state.style);
       var wt = PM.calculateWaterTemp({
         targetC: state.targetDoughC, ambientC: state.recipe.ambientC, flourC: state.flourC,
         mixer: state.mixer, waterG: d.water
       });
+      var y = activeYeast(d);
+      var ym = (state.yeastMode === "dry" ? "lsi" : (state.yeastMode === "fresh" ? "lbf" : state.yeastMode));
       var presetsHtml = PM.PRESETS.map(function (p) {
         return '<button class="pill' + (state.presetId === p.id ? ' is-on' : '') + '" type="button" data-action="preset" data-id="' + p.id + '">' + esc(p.name) + '</button>';
       }).join("");
 
-      var yeastPrimary = state.yeastMode === "dry"
-        ? (fmtNum(d.dryYeastG) + " g secco")
-        : (fmtNum(d.freshYeastG) + " g fresco");
-      var yeastSecondary = state.yeastMode === "dry"
-        ? ("≈ " + fmtNum(d.freshYeastG) + " g fresco")
-        : ("≈ " + fmtNum(d.dryYeastG) + " g secco");
+      var warnList = Object.keys(warns).map(function (k) {
+        return '<div class="warn-pill">ⓘ ' + esc(warns[k]) + '</div>';
+      }).join("");
 
       var prefCard = "";
       if (d.preferment) {
         var pf = d.preferment;
+        var pfY = ym === "lsa" ? Math.round(pf.freshYeastG * 40) / 100 : (ym === "lsi" ? pf.dryYeastG : pf.freshYeastG);
+        var clY = ym === "lsa" ? Math.round(pf.closeFreshYeastG * 40) / 100 : (ym === "lsi" ? pf.closeDryYeastG : pf.closeFreshYeastG);
         prefCard = '<article class="card"><h3>Prefermento (' + (pf.type === "biga" ? "Biga 45%" : "Poolish 100%") + ' · ' + pf.pct + '%)</h3>' +
-          '<p class="muted"><strong>1. Prefermento:</strong> ' + pf.flour + 'g farina · ' + pf.water + 'g acqua · ' + fmtNum(state.yeastMode === "dry" ? pf.dryYeastG : pf.freshYeastG) + 'g lievito</p>' +
+          '<p class="muted"><strong>1. Prefermento:</strong> ' + pf.flour + 'g farina · ' + pf.water + 'g acqua · ' + fmtNum(pfY) + 'g ' + y.code + '</p>' +
           '<p class="muted"><strong>2. Chiusura:</strong> +' + pf.closeFlour + 'g farina · +' + pf.closeWater + 'g acqua · ' + fmtNum(d.salt) + 'g sale' +
-          (pf.closeFreshYeastG > 0 ? (' · +' + fmtNum(state.yeastMode === "dry" ? pf.closeDryYeastG : pf.closeFreshYeastG) + 'g lievito') : '') + '</p></article>';
+          (pf.closeFreshYeastG > 0 ? (' · +' + fmtNum(clY) + 'g ' + y.code) : '') + '</p></article>';
       }
+
+      var tegliaBox = isTeglia
+        ? '<div class="stepper-grid" style="margin-bottom:9px">' +
+            stepBox("_tegliaW", "Larghezza teglia", state.tegliaW, "cm", 2, false) +
+            stepBox("_tegliaD", "Profondità teglia", state.tegliaD, "cm", 2, false) +
+          '</div>' +
+          '<p class="muted" style="margin:0 0 8px">Peso calcolato: <strong>' + d.ballWeight + ' g / teglia</strong> (' + state.tegliaW + '×' + state.tegliaD + ' cm · densità ' + fmtNum(state.tegliaDensity) + ')</p>'
+        : '';
 
       var blendCard = '<article class="card"><div class="row-between"><h3>Farina &amp; Blend</h3><span class="badge">Consigliata ' + esc(d.recommendedW) + '</span></div>' +
         '<div class="stepper-grid">' +
-        stepBox("flour1Pct", state.recipe.flour1Name + " %", d.blend.f1Pct, "%", 5) +
-        stepBox("flour1W", "Forza W farina 1", d.blend.f1W, "W", 10) +
+        stepBox("flour1Pct", state.recipe.flour1Name + " %", d.blend.f1Pct, "%", 5, false) +
+        stepBox("flour1W", "Forza W farina 1", d.blend.f1W, "W", 10, false) +
         '</div>' +
         (d.blend.f2Pct > 0
           ? '<p class="muted" style="margin-top:8px"><strong>' + d.blend.f1G + ' g</strong> ' + esc(d.blend.f1Name) + ' + <strong>' + d.blend.f2G + ' g</strong> ' + esc(d.blend.f2Name) + ' → <b>W medio ' + d.blend.avgW + '</b></p>'
           : '<p class="muted" style="margin-top:8px">100% ' + esc(d.blend.f1Name) + ' (<strong>' + d.flour + ' g</strong> · W ' + d.blend.f1W + ')</p>') +
         '</article>';
 
-      return '<div class="pills">' + presetsHtml + '</div>' +
-        '<article class="card">' +
-          '<div class="row-between"><h2>Ricetta Napoletana</h2><div class="seg">' +
-            '<button type="button" class="' + (state.yeastMode === "fresh" ? "is-on" : "") + '" data-action="yeast-mode" data-mode="fresh">Fresco</button>' +
-            '<button type="button" class="' + (state.yeastMode === "dry" ? "is-on" : "") + '" data-action="yeast-mode" data-mode="dry">Secco</button>' +
+      return '<div class="style-tabs">' +
+          '<button type="button" class="' + (!isTeglia ? 'is-on' : '') + '" data-action="style-mode" data-style="napoletana">🍕 Napoletana</button>' +
+          '<button type="button" class="' + (isTeglia ? 'is-on' : '') + '" data-action="style-mode" data-style="teglia">🟩 Teglia</button>' +
+        '</div>' +
+        (!isTeglia ? '<div class="pills">' + presetsHtml + '</div>' : '') +
+        '<article class="card sticky-doses">' +
+          '<div class="row-between"><div><p class="eyebrow">DOSI IMPASTO · ' + d.totalWeight + ' G</p></div>' +
+          '<div class="seg">' +
+            '<button type="button" class="' + (ym === "lbf" ? "is-on" : "") + '" data-action="yeast-mode" data-mode="lbf">LBF</button>' +
+            '<button type="button" class="' + (ym === "lsa" ? "is-on" : "") + '" data-action="yeast-mode" data-mode="lsa">LSA</button>' +
+            '<button type="button" class="' + (ym === "lsi" ? "is-on" : "") + '" data-action="yeast-mode" data-mode="lsi">LSI</button>' +
           '</div></div>' +
-          '<div class="hero-grid">' +
-            '<div class="kpi"><span>Farina totale</span><b>' + d.flour + ' g</b><small>' + d.balls + ' × ' + d.ballWeight + 'g (' + d.totalWeight + 'g)</small></div>' +
-            '<div class="kpi"><span>Acqua</span><b>' + d.water + ' g</b><small>Idratazione ' + fmtNum(d.hydration) + '%</small></div>' +
-            '<div class="kpi accent"><span>Lievito (' + (state.yeastMode === "dry" ? "secco" : "fresco") + ')</span><b>' + esc(yeastPrimary) + '</b><small>' + esc(yeastSecondary) + '</small></div>' +
-            '<div class="kpi"><span>Sale' + (d.oil > 0 ? ' &amp; Olio' : '') + '</span><b>' + fmtNum(d.salt) + ' g</b><small>' + fmtNum(d.saltPct) + '%' + (d.oil > 0 ? (' · Olio ' + fmtNum(d.oil) + 'g') : '') + '</small></div>' +
+          '<div class="doses-4">' +
+            '<div class="dose-chip"><span>Farina</span><b>' + d.flour + ' g</b></div>' +
+            '<div class="dose-chip"><span>Acqua</span><b>' + d.water + ' g</b></div>' +
+            '<div class="dose-chip"><span>Sale</span><b>' + fmtNum(d.salt) + ' g</b></div>' +
+            '<div class="dose-chip hi"><span>' + y.code + '</span><b>' + fmtNum(y.g) + ' g</b></div>' +
           '</div>' +
+          '<p class="muted" style="margin:6px 0 0;font-size:.76rem">' + y.code + ' (' + y.name + ') · ' + esc(y.alt) + (d.oil > 0 ? (' · Olio ' + fmtNum(d.oil) + 'g') : '') + '</p>' +
+        '</article>' +
+        '<article class="card">' +
+          '<h2>Parametri ' + (isTeglia ? 'Teglia' : 'Napoletana') + '</h2>' +
+          tegliaBox +
           '<div class="stepper-grid">' +
-            stepBox("balls", "Panetti", d.balls, "", 1) +
-            stepBox("ballWeight", "Peso panetto", d.ballWeight, "g", 5) +
-            stepBox("hydration", "Idratazione", d.hydration, "%", 1) +
-            stepBox("saltPct", "Sale", d.saltPct, "%", 0.1) +
-            stepBox("taHours", "Ore a TA", d.taHours, "h", 1) +
-            stepBox("tcHours", "Ore in Frigo", d.tcHours, "h", 2) +
-            stepBox("ambientC", "Temp. Ambiente", d.ambientC, "°C", 1) +
-            stepBox("oilPct", "Olio EVO", d.oilPct, "%", 0.5) +
+            stepBox("balls", isTeglia ? "Numero teglie" : "Panetti", d.balls, "", 1, false) +
+            (isTeglia
+              ? stepBox("_tegliaDens", "Spessore (g/cm²)", state.tegliaDensity, "", 0.05, false)
+              : stepBox("ballWeight", "Peso panetto", d.ballWeight, "g", 5, false)) +
+            stepBox("hydration", "Idratazione", d.hydration, "%", 1, !!warns.hydration) +
+            stepBox("saltPct", "Sale", d.saltPct, "%", 0.1, !!warns.saltPct) +
+            stepBox("taHours", "Liev. TA", d.taHours, "h", 1, false) +
+            stepBox("ambientC", "TA °C", d.ambientC, "°", 0.5, !!warns.ambientC) +
+            stepBox("tcHours", "Frigo (4 °C)", d.tcHours, "h", 2, false) +
+            stepBox("oilPct", "Olio EVO", d.oilPct, "%", 0.5, false) +
           '</div>' +
+          warnList +
           '<div class="btn-row">' +
             '<button class="primary" type="button" data-action="go-timeline">Pianifica Timeline ⏱</button>' +
             '<button class="secondary" type="button" data-action="quick-save-diary">Salva nel Diario 📖</button>' +
@@ -441,8 +494,8 @@
           '<div class="kpi"><span>Ghiaccio</span><b>' + (wt.iceG > 0 ? (wt.iceG + ' g') : '0 g') + '</b><small>' + (wt.iceG > 0 ? ('+' + (d.water - wt.iceG) + 'g acqua frigo') : 'Non necessario') + '</small></div>' +
         '</div>' +
         '<div class="stepper-grid">' +
-          stepBox("_flourC", "Temp. Farina", state.flourC, "°C", 1) +
-          stepBox("_targetC", "Chiusura Target", state.targetDoughC, "°C", 1) +
+          stepBox("_flourC", "Temp. Farina", state.flourC, "°C", 0.5, false) +
+          stepBox("_targetC", "Chiusura Target", state.targetDoughC, "°C", 0.5, false) +
         '</div>' +
         '<p class="muted" style="margin-top:8px">' + esc(wt.advice) + '</p></article>' +
         blendCard;
@@ -654,6 +707,23 @@
       var btn = ev.target.closest("[data-action]");
       if (!btn) return;
       var act = btn.getAttribute("data-action");
+      if (act === "style-mode") {
+        var st = btn.getAttribute("data-style");
+        if (st === "teglia" || st === "napoletana") {
+          state.style = st;
+          if (st === "teglia") {
+            state.recipe.balls = Math.min(state.recipe.balls || 1, 2);
+            state.recipe.hydration = Math.max(75, state.recipe.hydration || 80);
+            state.recipe.oilPct = state.recipe.oilPct || 2.5;
+            state.recipe.ballWeight = PM.calculateTegliaWeight(state.tegliaW, state.tegliaD, state.tegliaDensity);
+          } else {
+            var pr = PM.PRESETS.find(function (x) { return x.id === state.presetId; }) || PM.PRESETS[0];
+            state.recipe = Object.assign({}, pr);
+          }
+          saveState(); haptic("click"); render();
+        }
+        return;
+      }
       if (act === "preset") {
         var p = PM.PRESETS.find(function (x) { return x.id === btn.getAttribute("data-id"); });
         if (p) { state.presetId = p.id; state.recipe = Object.assign({}, p); saveState(); haptic("click"); render(); }
@@ -662,8 +732,11 @@
       if (act === "step") {
         var f = btn.getAttribute("data-field");
         var delta = Number(btn.getAttribute("data-delta")) || 0;
-        if (f === "_flourC") state.flourC = Math.max(12, Math.min(35, state.flourC + delta));
-        else if (f === "_targetC") state.targetDoughC = Math.max(20, Math.min(27, state.targetDoughC + delta));
+        if (f === "_flourC") state.flourC = Math.round(Math.max(12, Math.min(35, state.flourC + delta)) * 10) / 10;
+        else if (f === "_targetC") state.targetDoughC = Math.round(Math.max(20, Math.min(27, state.targetDoughC + delta)) * 10) / 10;
+        else if (f === "_tegliaW") state.tegliaW = Math.max(18, Math.min(60, Math.round(state.tegliaW + delta)));
+        else if (f === "_tegliaD") state.tegliaD = Math.max(18, Math.min(60, Math.round(state.tegliaD + delta)));
+        else if (f === "_tegliaDens") state.tegliaDensity = Math.round(Math.max(0.45, Math.min(0.9, state.tegliaDensity + delta)) * 100) / 100;
         else state.recipe[f] = Math.round(((Number(state.recipe[f]) || 0) + delta) * 10) / 10;
         saveState(); haptic("tick"); render(); return;
       }
