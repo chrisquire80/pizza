@@ -93,3 +93,14 @@ test("Share Card PNG data normalizer formats stars, filename, and specs", () => 
   assert.strictEqual(c.fileName, "pizza-2026-12-07.png");
   assert.strictEqual(c.stars, "★★★★★");
 });
+
+test("Planetary mixer steps include speed, timing, LSA activation, and oil step when present", () => {
+  const d = PM.calculateDough({ balls: 4, ballWeight: 270, hydration: 72, saltPct: 2.7, oilPct: 2, taHours: 8, tcHours: 24, ambientC: 21 });
+  const wt = PM.calculateWaterTemp({ waterG: d.water, mixer: true, ambientC: 21, flourC: 21 });
+  const steps = PM.buildMixerSteps(d, wt, true, "lsa");
+  assert.ok(steps.length === 5, "expected 5 steps (LSA + 3 core + oil), got " + steps.length);
+  assert.ok(steps[0].phase.includes("LSA"));
+  assert.ok(steps[1].speed.includes("Vel. 1"));
+  assert.ok(steps[2].speed.includes("Vel. 2"));
+  assert.ok(steps[4].phase.includes("Olio"));
+});

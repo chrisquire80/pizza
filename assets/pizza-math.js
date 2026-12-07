@@ -595,8 +595,91 @@
     return w;
   }
 
+
+  /**
+   * Passaggi guidati con velocita' e tempi per planetaria (o impasto a mano),
+   * calibrati su idratazione, grammi reali, tipo di lievito e presenza di olio.
+   */
+  function buildMixerSteps(dough, waterTemp, isMixer, yeastMode) {
+    var d = dough || calculateDough({});
+    var wt = waterTemp || calculateWaterTemp({ waterG: d.water, mixer: isMixer });
+    var ym = yeastMode === "dry" ? "lsi" : (yeastMode === "fresh" ? "lbf" : (yeastMode || "lbf"));
+    var yG = ym === "lsa" ? d.lsaYeastG : (ym === "lsi" ? d.lsiYeastG : d.freshYeastG);
+    var yLbl = ym.toUpperCase();
+    var highHydro = d.hydration >= 70;
+    var firstWater = Math.round(d.water * (highHydro ? 0.72 : 0.82));
+    var remWater = Math.max(0, d.water - firstWater);
+    var steps = [];
+
+    if (!isMixer) {
+      steps.push({
+        phase: "1 · Idratazione",
+        speed: "A mano · 3 min",
+        timerSec: 180,
+        detail: "Sciogli " + yG + "g di " + yLbl + " in " + d.water + "g d'acqua (" + wt.waterC + " °C), aggiungi la farina (" + d.flour + "g) e mescola fino a massa grezza."
+      });
+      steps.push({
+        phase: "2 · Riposo autolisi",
+        speed: "Riposo · 15 min",
+        timerSec: 900,
+        detail: "Copri la ciotola e lascia riposare 15 min: il glutine si forma da solo e l'impasto si lavora con metà fatica."
+      });
+      steps.push({
+        phase: "3 · Sale e incordatura",
+        speed: "Sul banco · 8 min",
+        timerSec: 480,
+        detail: "Aggiungi " + d.salt + "g di sale" + (d.oil > 0 ? (" e infine " + d.oil + "g di olio") : "") + ", impasta fino a panetto liscio (chiusura ~" + wt.targetC + " °C)."
+      });
+      return steps;
+    }
+
+    if (ym === "lsa") {
+      steps.push({
+        phase: "0 · Attivazione LSA",
+        speed: "Riposo · 10 min",
+        timerSec: 600,
+        detail: "Sciogli " + yG + "g di lievito secco attivo (LSA) in ~40g d'acqua tiepida (prelevati dal totale) per 10 min finché fa schiuma."
+      });
+    }
+
+    steps.push({
+      phase: "1 · Idratazione iniziale",
+      speed: "Vel. 1 · 3 min",
+      timerSec: 180,
+      detail: "Metti in ciotola " + d.flour + "g di farina, " + firstWater + "g di acqua (" + wt.waterC + " °C" + (wt.iceG > 0 ? (", incl. " + wt.iceG + "g ghiaccio") : "") + ") e " + yG + "g di " + yLbl + ". Avvia con gancio (o foglia) a Vel. 1 finché non resta farina sul fondo."
+    });
+
+    steps.push({
+      phase: "2 · Incordatura" + (highHydro ? " + acqua a filo" : ""),
+      speed: highHydro ? "Vel. 2 · 6–8 min" : "Vel. 2 · 5 min",
+      timerSec: highHydro ? 420 : 300,
+      detail: highHydro
+        ? ("Passa al gancio a Vel. 2. Quando l'impasto si aggrappa al gancio, versa i restanti " + remWater + "g di acqua fredda poco alla volta, aspettando che ogni dose venga assorbita.")
+        : ("Porta il gancio a Vel. 2 per 5 min finché la massa si incorda bene e inizia a staccarsi dalle pareti della ciotola.")
+    });
+
+    steps.push({
+      phase: "3 · Sale e chiusura",
+      speed: "Vel. 2→3 · 3–4 min",
+      timerSec: 210,
+      detail: "Aggiungi " + d.salt + "g di sale" + (!highHydro && remWater > 0 ? (" con gli ultimi " + remWater + "g di acqua") : "") + " a Vel. 2 (2 min), poi Vel. 3 (1–2 min) fino a massa liscia ed elastica. Chiudi intorno a " + wt.targetC + " °C (mai oltre 26 °C)."
+    });
+
+    if (d.oil > 0) {
+      steps.push({
+        phase: "4 · Olio EVO a filo",
+        speed: "Vel. 2 · 2 min",
+        timerSec: 120,
+        detail: "Versa i " + d.oil + "g di olio EVO a filo a Vel. 2 finché è completamente assorbito e l'impasto torna lucido e compatto."
+      });
+    }
+
+    return steps;
+  }
+
   return {
     PRESETS: PRESETS,
+    buildMixerSteps: buildMixerSteps,
     TOPPING_PRESETS: TOPPING_PRESETS,
     calculateDough: calculateDough,
     calculateTegliaWeight: calculateTegliaWeight,
