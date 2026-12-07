@@ -104,3 +104,24 @@ test("Planetary mixer steps include speed, timing, LSA activation, and oil step 
   assert.ok(steps[2].speed.includes("Vel. 2"));
   assert.ok(steps[4].phase.includes("Olio"));
 });
+
+test("Flour catalog fit check warns when hydration or hours exceed flour capacity", () => {
+  const d = PM.calculateDough({ balls: 4, ballWeight: 270, hydration: 74, saltPct: 2.7, taHours: 8, tcHours: 40, ambientC: 21 });
+  const warnBlue = PM.checkFlourFit("caputo_pizzeria", d);
+  assert.ok(warnBlue && warnBlue.includes("74%"));
+  const warnSuper = PM.checkFlourFit("caputo_nuvola_super", d);
+  assert.strictEqual(warnSuper, null);
+});
+
+test("Dough rescue calculator rebalances excess water, flour, or salt accurately", () => {
+  const d = PM.calculateDough({ balls: 4, ballWeight: 260, hydration: 65, saltPct: 2.8, taHours: 6, tcHours: 18, ambientC: 21 });
+  const rW = PM.calculateDoughRescue(d, "water", 65);
+  assert.strictEqual(rW.addFlour, 100);
+  assert.strictEqual(rW.addSalt, 2.8);
+  const rF = PM.calculateDoughRescue(d, "flour", 100);
+  assert.strictEqual(rF.addWater, 65);
+  assert.strictEqual(rF.addSalt, 2.8);
+  const rS = PM.calculateDoughRescue(d, "salt", 2.8);
+  assert.strictEqual(rS.addFlour, 100);
+  assert.strictEqual(rS.addWater, 65);
+});

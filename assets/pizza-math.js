@@ -677,8 +677,73 @@
     return steps;
   }
 
+
+  var FLOUR_CATALOG = [
+    { id: "caputo_pizzeria", name: "Caputo Pizzeria (Blu)", type: "00", w: 270, protein: 12.5, maxHydro: 68, maxHours: 36 },
+    { id: "caputo_cuoco", name: "Caputo Cuoco (Rossa)", type: "00", w: 310, protein: 13.0, maxHydro: 72, maxHours: 72 },
+    { id: "caputo_nuvola", name: "Caputo Nuvola", type: "0", w: 275, protein: 12.5, maxHydro: 72, maxHours: 36 },
+    { id: "caputo_nuvola_super", name: "Caputo Nuvola Super", type: "0", w: 330, protein: 13.5, maxHydro: 78, maxHours: 72 },
+    { id: "petra_5037", name: "Petra 5037 Napoletana", type: "00", w: 280, protein: 12.8, maxHydro: 68, maxHours: 36 },
+    { id: "petra_3", name: "Petra 3", type: "1", w: 310, protein: 13.5, maxHydro: 75, maxHours: 72 },
+    { id: "petra_0102", name: "Petra 0102 HP", type: "1", w: 320, protein: 14.0, maxHydro: 78, maxHours: 72 },
+    { id: "dg_napoletana", name: "Dallagiovanna LaNapoletana", type: "00", w: 300, protein: 13.0, maxHydro: 70, maxHours: 48 },
+    { id: "dg_uniqua_blu", name: "Dallagiovanna Uniqua Blu", type: "1", w: 300, protein: 13.2, maxHydro: 75, maxHours: 48 },
+    { id: "casillo_w320", name: "Molino Casillo W320", type: "00", w: 320, protein: 13.2, maxHydro: 74, maxHours: 72 }
+  ];
+
+  function checkFlourFit(flourId, dough) {
+    var f = FLOUR_CATALOG.find(function (x) { return x.id === flourId; });
+    if (!f || !dough) return null;
+    var issues = [];
+    if (dough.hydration > f.maxHydro) {
+      issues.push("Idratazione " + dough.hydration + "% oltre il limite consigliato per " + f.name + " (max ~" + f.maxHydro + "%).");
+    }
+    if (dough.totalHours > f.maxHours) {
+      issues.push("Maturazione " + dough.totalHours + "h lunga per " + f.name + " (ideale fino a " + f.maxHours + "h).");
+    }
+    return issues.length ? issues.join(" ") : null;
+  }
+
+  /**
+   * Salva-impasto al volo: se scappa acqua, farina o sale in eccesso,
+   * calcola i grammi esatti degli altri ingredienti da aggiungere per tornare alle % originali.
+   */
+  function calculateDoughRescue(dough, overType, overGrams) {
+    var d = dough || calculateDough({});
+    var g = clamp(overGrams, 0, 2000);
+    if (g <= 0) return { addFlour: 0, addWater: 0, addSalt: 0, newTotal: d.totalWeight, summary: "Inserisci i grammi in eccesso." };
+    var h = d.hydration / 100;
+    var s = d.saltPct / 100;
+    var addFlour = 0, addWater = 0, addSalt = 0;
+    if (overType === "water") {
+      addFlour = Math.round(g / h);
+      addSalt = round1(addFlour * s);
+    } else if (overType === "flour") {
+      addWater = Math.round(g * h);
+      addSalt = round1(g * s);
+    } else if (overType === "salt") {
+      addFlour = Math.round(g / s);
+      addWater = Math.round(addFlour * h);
+    }
+    var newTotal = Math.round(d.totalWeight + g + addFlour + addWater + addSalt);
+    var parts = [];
+    if (addFlour > 0) parts.push("+" + addFlour + " g farina");
+    if (addWater > 0) parts.push("+" + addWater + " g acqua");
+    if (addSalt > 0) parts.push("+" + addSalt + " g sale");
+    return {
+      addFlour: addFlour,
+      addWater: addWater,
+      addSalt: addSalt,
+      newTotal: newTotal,
+      summary: "Aggiungi " + parts.join(", ") + " → nuovo peso totale " + newTotal + " g."
+    };
+  }
+
   return {
     PRESETS: PRESETS,
+    FLOUR_CATALOG: FLOUR_CATALOG,
+    checkFlourFit: checkFlourFit,
+    calculateDoughRescue: calculateDoughRescue,
     buildMixerSteps: buildMixerSteps,
     TOPPING_PRESETS: TOPPING_PRESETS,
     calculateDough: calculateDough,

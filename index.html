@@ -8,7 +8,7 @@
   <title>Pizza · Napoletana Coach</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <script src="./assets/pizza-math.js?v=1.2.0"></script>
+  <script src="./assets/pizza-math.js?v=1.3.0"></script>
   <style>
     :root {
       --bg: #0b0807;
@@ -97,10 +97,15 @@
     .seg button { border: 0; background: transparent; color: var(--muted); padding: 6px 11px; border-radius: 9px; font-size: .8rem; font-weight: 700; cursor: pointer; }
     .seg button.is-on { background: var(--accent); color: #fff; }
     .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    input[type="text"], input[type="password"], input[type="number"], input[type="datetime-local"], textarea {
+    select, input[type="text"], input[type="password"], input[type="number"], input[type="datetime-local"], textarea {
       width: 100%; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--fg); padding: 10px 12px; font-size: .9rem; font-family: inherit;
     }
-    html[data-theme="light"] input, html[data-theme="light"] textarea { background: #fff; }
+    html[data-theme="light"] select, html[data-theme="light"] input, html[data-theme="light"] textarea { background: #fff; }
+    select option { background: var(--card-solid); color: var(--fg); }
+    .sub-ratings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    .sub-rate { background: rgba(255,255,255,.035); border: 1px solid var(--line); border-radius: 12px; padding: 7px 6px; text-align: center; }
+    .sub-rate span { display: block; font-size: .68rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .sub-rate .mini-stars { color: #f59e0b; font-size: .92rem; letter-spacing: 1px; cursor: pointer; margin-top: 2px; }
     .field { margin-top: 8px; }
     .field label { display: block; font-size: .76rem; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
     .timeline-item { display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); align-items: flex-start; }
@@ -159,7 +164,7 @@
         <div class="brand-dot" aria-hidden="true">🍕</div>
         <div>
           <p class="eyebrow">NAPOLETANA COACH</p>
-          <h1>Pizza <span class="ver">v1.2.0</span></h1>
+          <h1>Pizza <span class="ver">v1.3.0</span></h1>
         </div>
       </div>
       <button class="secondary" type="button" data-action="quick-bake-timer" style="padding:8px 12px;font-size:.8rem">🔥 80s</button>
@@ -192,7 +197,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.2.0";
+    var APP_VER = "v1.3.0";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -225,6 +230,10 @@
       tegliaD: 30,
       tegliaDensity: 0.65,
       presetId: "stg24",
+      flour1Id: "caputo_pizzeria",
+      rescueType: "water",
+      rescueG: 30,
+      diaryFilter: "all",
       recipe: Object.assign({}, PM.PRESETS[0]),
       yeastMode: "lbf", // lbf | lsa | lsi
       mixer: true,
@@ -241,7 +250,7 @@
       keepScreenOn: false
     };
     var diary = [];
-    var diaryDraft = { title: "", rating: 5, note: "", photo: "" };
+    var diaryDraft = { title: "", rating: 5, crust: 5, bake: 5, digest: 5, note: "", photo: "" };
     var notice = { text: "", kind: "" };
     var updateInfo = null;
     var timer = { running: false, endAt: 0, total: 80, label: "Cottura" };
@@ -442,15 +451,35 @@
           '<p class="muted" style="margin:0 0 8px">Peso calcolato: <strong>' + d.ballWeight + ' g / teglia</strong> (' + state.tegliaW + '×' + state.tegliaD + ' cm · densità ' + fmtNum(state.tegliaDensity) + ')</p>'
         : '';
 
-      var blendCard = '<article class="card"><div class="row-between"><h3>Farina &amp; Blend</h3><span class="badge">Consigliata ' + esc(d.recommendedW) + '</span></div>' +
+      var flourOpts = '<option value="custom">Personalizzata (W manuale)</option>' + PM.FLOUR_CATALOG.map(function (fl) {
+        return '<option value="' + fl.id + '"' + (state.flour1Id === fl.id ? ' selected' : '') + '>' + esc(fl.name) + ' · Tipo ' + fl.type + ' · W' + fl.w + ' (max ' + fl.maxHydro + '%)</option>';
+      }).join("");
+      var flourFitWarn = PM.checkFlourFit(state.flour1Id, d);
+      var blendCard = '<article class="card"><div class="row-between"><h3>🌾 Farina &amp; Blend</h3><span class="badge">Consigliata ' + esc(d.recommendedW) + '</span></div>' +
+        '<div class="field" style="margin-bottom:8px"><label for="flourSelect">Farina principale in dispensa</label><select id="flourSelect">' + flourOpts + '</select></div>' +
         '<div class="stepper-grid">' +
-        stepBox("flour1Pct", state.recipe.flour1Name + " %", d.blend.f1Pct, "%", 5, false) +
+        stepBox("flour1Pct", "Quota farina 1", d.blend.f1Pct, "%", 5, false) +
         stepBox("flour1W", "Forza W farina 1", d.blend.f1W, "W", 10, false) +
         '</div>' +
+        (flourFitWarn ? '<div class="warn-pill">ⓘ ' + esc(flourFitWarn) + '</div>' : '') +
         (d.blend.f2Pct > 0
           ? '<p class="muted" style="margin-top:8px"><strong>' + d.blend.f1G + ' g</strong> ' + esc(d.blend.f1Name) + ' + <strong>' + d.blend.f2G + ' g</strong> ' + esc(d.blend.f2Name) + ' → <b>W medio ' + d.blend.avgW + '</b></p>'
           : '<p class="muted" style="margin-top:8px">100% ' + esc(d.blend.f1Name) + ' (<strong>' + d.flour + ' g</strong> · W ' + d.blend.f1W + ')</p>') +
         '</article>';
+
+      var rescue = PM.calculateDoughRescue(d, state.rescueType, state.rescueG);
+      var rescueCard = '<article class="card"><h3>🆘 Correggi impasto al volo</h3>' +
+        '<p class="muted">Ti è scappato un ingrediente sulla bilancia? Ribilancia subito senza perdere le percentuali.</p>' +
+        '<div class="seg" style="margin:8px 0">' +
+          '<button type="button" class="' + (state.rescueType === "water" ? "is-on" : "") + '" data-action="rescue-type" data-type="water">Troppa acqua</button>' +
+          '<button type="button" class="' + (state.rescueType === "flour" ? "is-on" : "") + '" data-action="rescue-type" data-type="flour">Troppa farina</button>' +
+          '<button type="button" class="' + (state.rescueType === "salt" ? "is-on" : "") + '" data-action="rescue-type" data-type="salt">Troppo sale</button>' +
+        '</div>' +
+        '<div class="stepper-grid">' +
+          stepBox("_rescueG", "Grammi in eccesso", state.rescueG, "g", state.rescueType === "salt" ? 1 : 5, false) +
+          '<div class="step-box"><label>Nuovo totale</label><div class="step-row"><b>' + rescue.newTotal + ' g</b></div></div>' +
+        '</div>' +
+        '<p class="banner ok" style="margin-top:8px">' + esc(rescue.summary) + '</p></article>';
 
       return '<div class="style-tabs">' +
           '<button type="button" class="' + (!isTeglia ? 'is-on' : '') + '" data-action="style-mode" data-style="napoletana">🍕 Napoletana</button>' +
@@ -518,7 +547,8 @@
           '</div>';
         }).join("") +
         '</article>' +
-        blendCard;
+        blendCard +
+        rescueCard;
     }
 
     function paintTimelineTab() {
@@ -595,13 +625,42 @@
       for (var i = 1; i <= 5; i++) {
         starBtns += '<span data-action="draft-star" data-star="' + i + '">' + (i <= diaryDraft.rating ? "★" : "☆") + '</span>';
       }
-      var listHtml = diary.length ? diary.map(function (item, idx) {
-        var stars = "";
+      function subStarRow(key, label) {
+        var v = diaryDraft[key] || 5, out = "";
+        for (var k = 1; k <= 5; k++) out += '<span data-action="draft-sub" data-key="' + key + '" data-star="' + k + '">' + (k <= v ? "★" : "☆") + '</span>';
+        return '<div class="sub-rate"><span>' + label + '</span><div class="mini-stars">' + out + '</div></div>';
+      }
+      var filt = state.diaryFilter || "all";
+      var filtered = [];
+      for (var j = 0; j < diary.length; j++) {
+        var it = diary[j];
+        if (filt === "5" && (it.rating || 0) < 5) continue;
+        if (filt === "4+" && (it.rating || 0) < 4) continue;
+        if (filt === "teglia" && it.style !== "teglia") continue;
+        if (filt === "napoletana" && it.style === "teglia") continue;
+        filtered.push({ item: it, idx: j });
+      }
+      var filterPills = [
+        { id: "all", lbl: "Tutte (" + diary.length + ")" },
+        { id: "5", lbl: "⭐ 5 stelle" },
+        { id: "4+", lbl: "🔥 4+ stelle" },
+        { id: "napoletana", lbl: "🍕 Napoletana" },
+        { id: "teglia", lbl: "🟩 Teglia" }
+      ].map(function (fp) {
+        return '<button class="pill' + (filt === fp.id ? ' is-on' : '') + '" type="button" data-action="diary-filter" data-filter="' + fp.id + '">' + fp.lbl + '</button>';
+      }).join("");
+
+      var listHtml = filtered.length ? filtered.map(function (row) {
+        var item = row.item, idx = row.idx, stars = "";
         for (var s = 1; s <= 5; s++) stars += s <= (item.rating || 0) ? "★" : "☆";
+        var subLine = (item.crust || item.bake || item.digest)
+          ? '<p class="muted" style="margin:4px 0;font-size:.78rem">Cornicione <b>' + (item.crust || "—") + '/5</b> · Cottura <b>' + (item.bake || "—") + '/5</b> · Digeribilità <b>' + (item.digest || "—") + '/5</b></p>'
+          : '';
         return '<article class="card">' +
           '<div class="row-between"><div><h3>' + esc(item.title) + '</h3><p class="muted" style="margin:0">' + esc(item.dateLabel) + ' · ' + item.hydration + '% idro · ' + item.totalHours + 'h</p></div><span class="stars" style="font-size:1rem">' + stars + '</span></div>' +
           (item.photo ? '<img class="diary-photo" src="' + item.photo + '" alt="Foto pizza">' : '') +
-          '<p class="muted">' + item.balls + ' × ' + item.ballWeight + 'g · Farina ' + item.flour + 'g · Acqua ' + item.water + 'g · LDB ' + fmtNum(item.freshYeastG) + 'g · Forno ' + item.bakeTempC + '°C</p>' +
+          '<p class="muted">' + item.balls + ' × ' + item.ballWeight + 'g · Farina ' + item.flour + 'g (' + esc(item.flourLabel || "Tipo 00") + ') · Acqua ' + item.water + 'g · LBF ' + fmtNum(item.freshYeastG) + 'g</p>' +
+          subLine +
           (item.note ? '<p style="margin:6px 0;font-size:.9rem">' + esc(item.note) + '</p>' : '') +
           '<div class="btn-row">' +
             '<button class="primary" style="padding:8px 12px;font-size:.8rem" type="button" data-action="share-card" data-idx="' + idx + '">Card PNG 📸</button>' +
@@ -609,18 +668,21 @@
             '<button class="secondary" style="padding:8px 12px;font-size:.8rem" type="button" data-action="diary-repeat" data-idx="' + idx + '">Ripeti</button>' +
             '<button class="ghost danger" style="padding:8px 12px;font-size:.8rem" type="button" data-action="diary-delete" data-idx="' + idx + '">Elimina</button>' +
           '</div></article>';
-      }).join("") : '<article class="card"><p class="muted">Nessuna pizzata salvata ancora. Registra la prima qui sopra per creare il tuo archivio e generare la Share Card PNG!</p></article>';
+      }).join("") : '<article class="card"><p class="muted">Nessuna pizzata trovata con questo filtro.</p></article>';
 
       return '<article class="card"><h2>Registra pizzata</h2>' +
         '<p class="muted">Salva ricetta corrente (' + d.balls + '×' + d.ballWeight + 'g · ' + d.hydration + '% idro · ' + d.totalHours + 'h) 100% in locale.</p>' +
-        '<div class="field"><label>Titolo</label><input type="text" id="diaryTitle" value="' + esc(diaryDraft.title || (PM.PRESETS.find(function (p) { return p.id === state.presetId; }) || { name: "Napoletana" }).name) + '"></div>' +
-        '<div class="field"><label>Valutazione</label><div class="stars">' + starBtns + '</div></div>' +
-        '<div class="field"><label>Note (cornicione, cottura, alveolatura)</label><textarea id="diaryNote" rows="2" placeholder="Es. Cornicione leggero, cottura 75s a 450°C">' + esc(diaryDraft.note) + '</textarea></div>' +
+        '<div class="field"><label>Titolo</label><input type="text" id="diaryTitle" value="' + esc(diaryDraft.title || (state.style === "teglia" ? "Teglia Romana" : (PM.PRESETS.find(function (p) { return p.id === state.presetId; }) || { name: "Napoletana" }).name)) + '"></div>' +
+        '<div class="field"><label>Valutazione complessiva</label><div class="stars">' + starBtns + '</div></div>' +
+        '<div class="sub-ratings">' + subStarRow("crust", "Cornicione") + subStarRow("bake", "Cottura") + subStarRow("digest", "Digeribilità") + '</div>' +
+        '<div class="field"><label>Note (alveolatura, stesura, condimenti)</label><textarea id="diaryNote" rows="2" placeholder="Es. Cornicione leggero, cottura 75s a 450°C">' + esc(diaryDraft.note) + '</textarea></div>' +
         '<div class="field"><label>Foto pizza (opzionale, entra nella Share Card PNG)</label><input type="file" id="diaryPhotoInput" accept="image/*"></div>' +
         (diaryDraft.photo ? '<img class="diary-photo" src="' + diaryDraft.photo + '" alt="Anteprima">' : '') +
         '<div class="btn-row"><button class="primary" type="button" data-action="diary-save">Salva pizzata</button></div>' +
         (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
-        '</article>' + listHtml;
+        '</article>' +
+        (diary.length ? '<div class="pills">' + filterPills + '</div>' : '') +
+        listHtml;
     }
 
     function paintSettingsTab() {
@@ -762,6 +824,7 @@
         else if (f === "_tegliaW") state.tegliaW = Math.max(18, Math.min(60, Math.round(state.tegliaW + delta)));
         else if (f === "_tegliaD") state.tegliaD = Math.max(18, Math.min(60, Math.round(state.tegliaD + delta)));
         else if (f === "_tegliaDens") state.tegliaDensity = Math.round(Math.max(0.45, Math.min(0.9, state.tegliaDensity + delta)) * 100) / 100;
+        else if (f === "_rescueG") state.rescueG = Math.max(0, Math.min(1000, Math.round((state.rescueG + delta) * 10) / 10));
         else state.recipe[f] = Math.round(((Number(state.recipe[f]) || 0) + delta) * 10) / 10;
         saveState(); haptic("tick"); render(); return;
       }
@@ -831,7 +894,10 @@
         }
         return;
       }
+      if (act === "rescue-type") { state.rescueType = btn.getAttribute("data-type") || "water"; state.rescueG = state.rescueType === "salt" ? 3 : 30; saveState(); haptic("tick"); render(); return; }
+      if (act === "diary-filter") { state.diaryFilter = btn.getAttribute("data-filter") || "all"; saveState(); haptic("tick"); render(); return; }
       if (act === "draft-star") { diaryDraft.rating = Number(btn.getAttribute("data-star")) || 5; haptic("tick"); render(); return; }
+      if (act === "draft-sub") { var sk2 = btn.getAttribute("data-key"); diaryDraft[sk2] = Number(btn.getAttribute("data-star")) || 5; haptic("tick"); render(); return; }
       if (act === "diary-save") {
         var dS = PM.calculateDough(state.recipe);
         var now = new Date();
@@ -844,7 +910,11 @@
           dateIso: iso,
           dateLabel: label,
           title: (titleEl && titleEl.value.trim()) || "Pizza Napoletana",
+          style: state.style,
           rating: diaryDraft.rating,
+          crust: diaryDraft.crust,
+          bake: diaryDraft.bake,
+          digest: diaryDraft.digest,
           note: (noteEl && noteEl.value.trim()) || "",
           photo: diaryDraft.photo || "",
           balls: dS.balls, ballWeight: dS.ballWeight, hydration: dS.hydration,
@@ -855,7 +925,7 @@
           recipeSnapshot: Object.assign({}, state.recipe)
         });
         saveDiary();
-        diaryDraft = { title: "", rating: 5, note: "", photo: "" };
+        diaryDraft = { title: "", rating: 5, crust: 5, bake: 5, digest: 5, note: "", photo: "" };
         notice = { text: "Pizzata salvata nel diario!", kind: "ok" };
         haptic("heavy");
         render(); return;
@@ -948,6 +1018,12 @@
     });
 
     document.addEventListener("change", function (ev) {
+      if (ev.target.id === "flourSelect") {
+        state.flour1Id = ev.target.value;
+        var fl = PM.FLOUR_CATALOG.find(function (x) { return x.id === state.flour1Id; });
+        if (fl) { state.recipe.flour1Name = fl.name; state.recipe.flour1W = fl.w; }
+        saveState(); render(); return;
+      }
       if (ev.target.id === "bakeAtInput") {
         state.bakeAt = ev.target.value;
         saveState(); render(); return;
