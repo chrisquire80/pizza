@@ -8,7 +8,7 @@
   <title>Pizza · Napoletana Coach</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <script src="./assets/pizza-math.js?v=1.1.0"></script>
+  <script src="./assets/pizza-math.js?v=1.1.1"></script>
   <style>
     :root {
       --bg: #0b0807;
@@ -159,7 +159,7 @@
         <div class="brand-dot" aria-hidden="true">🍕</div>
         <div>
           <p class="eyebrow">NAPOLETANA COACH</p>
-          <h1>Pizza <span class="ver">v1.1.0</span></h1>
+          <h1>Pizza <span class="ver">v1.1.1</span></h1>
         </div>
       </div>
       <button class="secondary" type="button" data-action="quick-bake-timer" style="padding:8px 12px;font-size:.8rem">🔥 80s</button>
@@ -192,7 +192,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.1.0";
+    var APP_VER = "v1.1.1";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -354,9 +354,18 @@
         : { text: r.error || "Errore Telegram.", kind: "err" };
       render();
     };
+    var updateManualCheck = false;
     window.pizzaUpdateResult = function (raw) {
       try { updateInfo = typeof raw === "string" ? JSON.parse(raw) : raw; } catch (e) { updateInfo = null; }
       paintUpdateBanner();
+      if (updateManualCheck) {
+        updateManualCheck = false;
+        if (updateInfo && updateInfo.hasUpdate) {
+          notice = { text: "Nuova versione APK " + updateInfo.latest + " disponibile!", kind: "ok" };
+        } else {
+          notice = { text: "Sei già all'ultima versione (APK " + ((native() && native().appVersion && native().appVersion()) || "1.0.0") + " · Web " + APP_VER + ").", kind: "ok" };
+        }
+      }
       if (state.tab === "settings") render();
     };
     function paintUpdateBanner() {
@@ -649,9 +658,14 @@
           '<label class="secondary" style="display:inline-block;padding:11px 15px;border-radius:14px;border:1px solid var(--line);font-weight:800;font-size:.88rem;cursor:pointer">Importa JSON<input type="file" id="backupImport" accept="application/json" style="display:none"></label>' +
         '</div></article>' +
 
-        (n ? '<article class="card"><h3>Aggiornamento App</h3>' +
-        '<p class="muted">Versione Android installata: <strong>' + esc(appVer || "1.0.0") + '</strong> · PWA ' + APP_VER + '</p>' +
-        '<div class="btn-row"><button class="secondary" type="button" data-action="check-update">Controlla aggiornamenti</button></div></article>' : '');
+        '<article class="card"><h3>Aggiornamento App</h3>' +
+        '<p class="muted">' + (n ? ('Android: <strong>' + esc(appVer || "1.0.0") + '</strong> · ') : '') + 'Interfaccia web: <strong>' + APP_VER + '</strong></p>' +
+        '<div class="btn-row">' +
+          (n ? '<button class="secondary" type="button" data-action="check-update">Controlla aggiornamenti</button>' : '') +
+          '<button class="ghost" type="button" data-action="reload-web">Ricarica interfaccia</button>' +
+        '</div>' +
+        (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
+        '</article>';
     }
 
     function render() {
@@ -898,7 +912,19 @@
         return;
       }
       if (act === "check-update") {
+        updateManualCheck = true;
+        notice = { text: "Controllo aggiornamenti…", kind: "ok" };
+        render();
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+          navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
+        }
         var nU = native(); if (nU && typeof nU.checkUpdateNow === "function") nU.checkUpdateNow();
+        return;
+      }
+      if (act === "reload-web") {
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+          navigator.serviceWorker.getRegistration().then(function (r) { return r ? r.update() : null; }).finally(function () { location.reload(); });
+        } else { location.reload(); }
         return;
       }
       if (act === "install-update") {

@@ -1,6 +1,6 @@
-/* Pizza service worker v1.1.0 */
-const APP_VERSION = 'v1.1.0';
-const CACHE = 'pizza-shell-v1.1.0';
+/* Pizza service worker v1.1.1 */
+const APP_VERSION = 'v1.1.1';
+const CACHE = 'pizza-shell-v1.1.1';
 const SHELL = [
   './',
   './index.html',
@@ -31,16 +31,28 @@ self.addEventListener('fetch', function (event) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  event.respondWith(
-    caches.match(req).then(function (cached) {
-      var net = fetch(req).then(function (res) {
+  var isShell = req.mode === 'navigate' || /\/(index\.html)?$|pizza-math\.js/.test(url.pathname);
+  if (isShell) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' }).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); }).catch(function () {});
         }
         return res;
-      }).catch(function () { return cached; });
-      return cached || net;
+      }).catch(function () { return caches.match(req); })
+    );
+    return;
+  }
+  event.respondWith(
+    caches.match(req).then(function (cached) {
+      return cached || fetch(req).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, copy); }).catch(function () {});
+        }
+        return res;
+      });
     })
   );
 });
