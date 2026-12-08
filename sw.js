@@ -1,6 +1,6 @@
-/* Pizza service worker v1.6.1 */
-const APP_VERSION = 'v1.6.1';
-const CACHE = 'pizza-shell-v1.6.1';
+/* Pizza service worker v1.6.2 */
+const APP_VERSION = 'v1.6.2';
+const CACHE = 'pizza-shell-v1.6.2';
 const SHELL = [
   './',
   './index.html',

@@ -193,3 +193,13 @@ test("Pala weight, pizza nutrition (GF vs wheat + toppings), and dough A vs B co
   assert.strictEqual(cmp.hydration, 17); // 80 - 63
   assert.strictEqual(cmp.totalHours, -4); // 20 - 24
 });
+
+test("Topping nutrition scales proportionally with ballWeight (Pala 425g vs Tonda 260g)", () => {
+  const dTonda = PM.calculateDough({ balls: 4, ballWeight: 260, hydration: 65, saltPct: 2.8, oilPct: 0, taHours: 6, tcHours: 18, ambientC: 21 });
+  const dPala = PM.calculateDough({ balls: 2, ballWeight: 425, hydration: 65, saltPct: 2.8, oilPct: 0, taHours: 6, tcHours: 18, ambientC: 21 });
+  const nTonda = PM.calculatePizzaNutrition(dTonda, "caputo_pizzeria", "margherita");
+  const nPala = PM.calculatePizzaNutrition(dPala, "caputo_pizzeria", "margherita");
+  assert.strictEqual(nTonda.toppingScale, 1);
+  assert.ok(nPala.toppingScale > 1.6 && nPala.toppingScale < 1.66);
+  assert.ok((nPala.perPizza.kcal - nPala.doughOnly.kcal) > (nTonda.perPizza.kcal - nTonda.doughOnly.kcal));
+});

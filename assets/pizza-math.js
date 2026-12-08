@@ -622,14 +622,16 @@
     var dFat = (flourPerBall * fFat / 100) + oilPerBall;
 
     var top = TOPPING_NUTRITION[toppingId] || TOPPING_NUTRITION.margherita;
+    var topScale = clamp((Number(d.ballWeight) || 260) / 260, 0.6, 3.2);
     return {
       toppingId: TOPPING_NUTRITION[toppingId] ? toppingId : "margherita",
       toppingLabel: top.label,
+      toppingScale: round2(topScale),
       perPizza: {
-        kcal: Math.round(dKcal + top.kcal),
-        carbs: Math.round(dCarb + top.carbs),
-        protein: Math.round(dProt + top.protein),
-        fat: Math.round(dFat + top.fat)
+        kcal: Math.round(dKcal + top.kcal * topScale),
+        carbs: Math.round(dCarb + top.carbs * topScale),
+        protein: Math.round(dProt + top.protein * topScale),
+        fat: Math.round(dFat + top.fat * topScale)
       },
       doughOnly: {
         kcal: Math.round(dKcal),
