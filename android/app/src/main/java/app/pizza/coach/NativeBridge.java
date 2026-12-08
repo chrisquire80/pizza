@@ -8,7 +8,7 @@ import android.os.VibratorManager;
 import android.webkit.JavascriptInterface;
 
 final class NativeBridge {
-    static final int API_VERSION = 2;
+    static final int API_VERSION = 3;
     private final MainActivity activity;
     private final Context app;
 
@@ -57,6 +57,12 @@ final class NativeBridge {
     @JavascriptInterface public void checkUpdateNow() { UpdateChecker.checkAsync(app); }
     @JavascriptInterface public void installUpdate(String url) { UpdateChecker.downloadAndInstall(app, url); }
     @JavascriptInterface public void hardReload() { activity.hardReload(); }
+    @JavascriptInterface public void updateWidget(String title, String subtitle) { PizzaWidgetProvider.saveAndRefresh(app, title, subtitle); }
+    @JavascriptInterface public String fridayReminderStatus() { return FridayReminderScheduler.statusJson(app); }
+    @JavascriptInterface public String setFridayReminder(boolean enabled, int hour, int minute) {
+        if (enabled) activity.ensureNotificationPermission();
+        return FridayReminderScheduler.configure(app, enabled, hour, minute);
+    }
 
     @JavascriptInterface
     public void haptic(String kind) {

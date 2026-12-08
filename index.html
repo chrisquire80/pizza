@@ -8,7 +8,7 @@
   <title>Pizza · Napoletana Coach</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <script src="./assets/pizza-math.js?v=1.6.0"></script>
+  <script src="./assets/pizza-math.js?v=1.6.1"></script>
   <style>
     :root {
       --bg: #0b0807;
@@ -283,7 +283,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.6.0";
+    var APP_VER = "v1.6.1";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -406,6 +406,25 @@
       }
       haptic("click");
       paintTimerBar();
+      syncWidget();
+    }
+
+    function syncWidget() {
+      var n = native();
+      if (!n || typeof n.updateWidget !== "function") return;
+      try {
+        var d = PM.calculateDough(state.recipe);
+        var styleLbl = state.style === "teglia" ? "Teglia" : (state.style === "pala" ? "Pala" : "Tonda");
+        var title = styleLbl + " · " + d.hydration + "% idro · " + d.balls + "×" + d.ballWeight + "g";
+        var bakeMs = Date.parse(state.bakeAt) || 0;
+        var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
+        if (bakeMs > Date.now()) {
+          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45);
+          var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
+          if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
+        }
+        n.updateWidget(title, sub);
+      } catch (e) {}
     }
     function adjustTimer(delta) {
       if (!timer.running) return;
@@ -417,6 +436,25 @@
       }
       haptic("tick");
       paintTimerBar();
+      syncWidget();
+    }
+
+    function syncWidget() {
+      var n = native();
+      if (!n || typeof n.updateWidget !== "function") return;
+      try {
+        var d = PM.calculateDough(state.recipe);
+        var styleLbl = state.style === "teglia" ? "Teglia" : (state.style === "pala" ? "Pala" : "Tonda");
+        var title = styleLbl + " · " + d.hydration + "% idro · " + d.balls + "×" + d.ballWeight + "g";
+        var bakeMs = Date.parse(state.bakeAt) || 0;
+        var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
+        if (bakeMs > Date.now()) {
+          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45);
+          var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
+          if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
+        }
+        n.updateWidget(title, sub);
+      } catch (e) {}
     }
     function stopTimer() {
       timer.running = false;
@@ -424,6 +462,25 @@
       if (n && typeof n.stopTimer === "function") { try { n.stopTimer(); } catch (e) {} }
       haptic("tick");
       paintTimerBar();
+      syncWidget();
+    }
+
+    function syncWidget() {
+      var n = native();
+      if (!n || typeof n.updateWidget !== "function") return;
+      try {
+        var d = PM.calculateDough(state.recipe);
+        var styleLbl = state.style === "teglia" ? "Teglia" : (state.style === "pala" ? "Pala" : "Tonda");
+        var title = styleLbl + " · " + d.hydration + "% idro · " + d.balls + "×" + d.ballWeight + "g";
+        var bakeMs = Date.parse(state.bakeAt) || 0;
+        var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
+        if (bakeMs > Date.now()) {
+          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45);
+          var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
+          if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
+        }
+        n.updateWidget(title, sub);
+      } catch (e) {}
     }
     function paintTimerBar() {
       var bar = document.getElementById("timerBar");
@@ -865,10 +922,12 @@
     function paintSettingsTab() {
       var n = native();
       var isl = { enabled: false, permitted: false };
+      var fri = { enabled: false, hour: 18, minute: 0 };
       var tg = { configured: false, hasToken: false, chatId: "" };
       var appVer = "";
       if (n) {
         try { isl = JSON.parse(n.islandStatus() || "{}"); } catch (e) {}
+        try { if (typeof n.fridayReminderStatus === "function") fri = JSON.parse(n.fridayReminderStatus() || "{}"); } catch (e) {}
         try { tg = JSON.parse(n.telegramDirectStatus() || "{}"); } catch (e) {}
         try { appVer = n.appVersion() || ""; } catch (e) {}
       }
@@ -886,6 +945,14 @@
         '<button class="secondary" type="button" data-action="toggle-watch-only">' + (state.watchOnly ? "Attivo" : "Spento") + '</button></div>' +
         (n ? '<div class="row-between" style="margin-top:12px"><div><strong>Isola Dinamica flottante</strong><p class="muted" style="margin:0">Pillola timer sopra tutte le app.</p></div>' +
         '<button class="secondary" type="button" data-action="toggle-island">' + (isl.enabled && isl.permitted ? "Attiva" : "Spenta") + '</button></div>' : '') +
+        (n && typeof n.setFridayReminder === "function"
+          ? ('<div class="row-between" style="margin-top:12px"><div><strong>📅 Promemoria fisso del venerdì</strong><p class="muted" style="margin:0">Ti avvisa ogni venerdì alle ' + String(fri.hour != null ? fri.hour : 18).padStart(2, "0") + ':00 per impastare.</p></div>' +
+            '<div class="btn-row" style="margin:0">' +
+              '<button class="ghost" type="button" data-action="friday-hour" data-delta="-1" style="padding:6px 10px">−1h</button>' +
+              '<button class="ghost" type="button" data-action="friday-hour" data-delta="1" style="padding:6px 10px">+1h</button>' +
+              '<button class="secondary" type="button" data-action="toggle-friday">' + (fri.enabled ? "Attivo" : "Spento") + '</button>' +
+            '</div></div>')
+          : '') +
         '</article>' +
 
         (n ? '<article class="card"><h3>Telegram Diretto (zero Drive)</h3>' +
@@ -934,6 +1001,25 @@
         tabs[i].setAttribute("aria-current", tabs[i].getAttribute("data-tab") === state.tab ? "page" : "false");
       }
       paintTimerBar();
+      syncWidget();
+    }
+
+    function syncWidget() {
+      var n = native();
+      if (!n || typeof n.updateWidget !== "function") return;
+      try {
+        var d = PM.calculateDough(state.recipe);
+        var styleLbl = state.style === "teglia" ? "Teglia" : (state.style === "pala" ? "Pala" : "Tonda");
+        var title = styleLbl + " · " + d.hydration + "% idro · " + d.balls + "×" + d.ballWeight + "g";
+        var bakeMs = Date.parse(state.bakeAt) || 0;
+        var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
+        if (bakeMs > Date.now()) {
+          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45);
+          var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
+          if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
+        }
+        n.updateWidget(title, sub);
+      } catch (e) {}
     }
 
     function sharePngCard(item) {
@@ -1182,6 +1268,22 @@
       if (act === "diary-delete") {
         diary.splice(Number(btn.getAttribute("data-idx")), 1);
         saveDiary(); render(); return;
+      }
+      if (act === "toggle-friday" || act === "friday-hour") {
+        var nFr = native();
+        if (nFr && typeof nFr.setFridayReminder === "function") {
+          var curF = { enabled: false, hour: 18, minute: 0 };
+          try { curF = JSON.parse(nFr.fridayReminderStatus() || "{}"); } catch (e) {}
+          var nextOn = act === "toggle-friday" ? !curF.enabled : true;
+          var nextH = act === "friday-hour"
+            ? Math.max(8, Math.min(22, (Number(curF.hour != null ? curF.hour : 18)) + (Number(btn.getAttribute("data-delta")) || 0)))
+            : (curF.hour != null ? curF.hour : 18);
+          nFr.setFridayReminder(nextOn, nextH, 0);
+          showToast(nextOn ? ("Promemoria ogni venerdì alle " + String(nextH).padStart(2, "0") + ":00") : "Promemoria venerdì spento", "ok");
+          haptic("click");
+          render();
+        }
+        return;
       }
       if (act === "theme") { state.theme = btn.getAttribute("data-val"); saveState(); applyTheme(); render(); return; }
       if (act === "tg-save") {

@@ -29,4 +29,25 @@ public class PizzaNativeTest {
         assertTrue(TelegramDirect.isValidChatId("987654321"));
         assertEquals("444555666", TelegramDirect.extractChatId("{\"ok\":true,\"result\":[{\"message\":{\"chat\":{\"id\":444555666}}}]}"));
     }
+
+    @Test
+    public void fridayReminderAlwaysTargetsFutureFriday() {
+        java.util.Calendar tue = java.util.Calendar.getInstance();
+        tue.set(2026, java.util.Calendar.DECEMBER, 8, 19, 0, 0); // Tuesday
+        tue.set(java.util.Calendar.MILLISECOND, 0);
+        long nextMs = FridayReminderScheduler.nextFridayMillis(tue.getTimeInMillis(), 18, 0);
+        java.util.Calendar res = java.util.Calendar.getInstance();
+        res.setTimeInMillis(nextMs);
+        assertEquals(java.util.Calendar.FRIDAY, res.get(java.util.Calendar.DAY_OF_WEEK));
+        assertEquals(18, res.get(java.util.Calendar.HOUR_OF_DAY));
+        assertEquals(0, res.get(java.util.Calendar.MINUTE));
+        assertTrue(nextMs > tue.getTimeInMillis());
+
+        // Friday at 19:00 with target 18:00 must roll over to next week's Friday
+        java.util.Calendar friLate = java.util.Calendar.getInstance();
+        friLate.set(2026, java.util.Calendar.DECEMBER, 11, 19, 0, 0);
+        friLate.set(java.util.Calendar.MILLISECOND, 0);
+        long nextWeekMs = FridayReminderScheduler.nextFridayMillis(friLate.getTimeInMillis(), 18, 0);
+        assertTrue(nextWeekMs - friLate.getTimeInMillis() > 6L * 86400000L);
+    }
 }
