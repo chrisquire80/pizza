@@ -175,3 +175,21 @@ test("Recipe share link encodes and decodes Napoletana GF and Teglia parameters 
   assert.strictEqual(d2.patch.recipe.ballWeight, 780);
   assert.strictEqual(PM.decodeRecipeParams("?foo=bar").found, false);
 });
+
+
+test("Pala weight, pizza nutrition (GF vs wheat + toppings), and dough A vs B comparison", () => {
+  assert.strictEqual(PM.calculatePalaWeight(35, 22, 0.55), 425);
+
+  const dGf = PM.calculateDough(PM.PRESETS.find(x => x.id === "gf24"));
+  const nGf = PM.calculatePizzaNutrition(dGf, "caputo_fioreglut", "margherita");
+  assert.ok(nGf.perPizza.kcal > 750 && nGf.perPizza.kcal < 1100, "got " + nGf.perPizza.kcal);
+  assert.ok(nGf.perPizza.protein < 30, "GF margherita protein should be lower than wheat");
+
+  const dStg = PM.calculateDough(PM.PRESETS[0]);
+  const nStg = PM.calculatePizzaNutrition(dStg, "caputo_pizzeria", "margherita");
+  assert.ok(nStg.perPizza.protein > nGf.perPizza.protein);
+
+  const cmp = PM.compareDoughs(dGf, dStg);
+  assert.strictEqual(cmp.hydration, 17); // 80 - 63
+  assert.strictEqual(cmp.totalHours, -4); // 20 - 24
+});

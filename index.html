@@ -8,7 +8,7 @@
   <title>Pizza · Napoletana Coach</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <script src="./assets/pizza-math.js?v=1.5.0"></script>
+  <script src="./assets/pizza-math.js?v=1.6.0"></script>
   <style>
     :root {
       --bg: #0b0807;
@@ -224,6 +224,15 @@
     .cl-block ul { margin: 6px 0 0; padding-left: 18px; font-size: .86rem; line-height: 1.45; }
     .cl-block li { margin-bottom: 4px; }
     .gf-note { margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: rgba(74,222,128,.11); border: 1px solid rgba(74,222,128,.28); font-size: .8rem; line-height: 1.4; }
+    .cmp-table { width: 100%; border-collapse: collapse; font-size: .82rem; margin-top: 8px; }
+    .cmp-table th, .cmp-table td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+    .cmp-table th:first-child, .cmp-table td:first-child { text-align: left; color: var(--muted); }
+    .cmp-pos { color: #4ade80; font-weight: 700; }
+    .cmp-neg { color: #fb923c; font-weight: 700; }
+    .nutr-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+    .nutr-box { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 14px; padding: 8px 6px; text-align: center; }
+    .nutr-box span { display: block; font-size: .68rem; color: var(--muted); }
+    .nutr-box b { font-size: 1rem; }
   </style>
 </head>
 <body>
@@ -274,7 +283,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.5.0";
+    var APP_VER = "v1.6.0";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -306,6 +315,12 @@
       tegliaW: 40,
       tegliaD: 30,
       tegliaDensity: 0.65,
+      palaL: 35,
+      palaW: 22,
+      palaDensity: 0.55,
+      nutrTopping: "margherita",
+      comparePresetId: "gf24",
+      tempLog: { mixAmb: "", mixClose: "", ballAmb: "", ovenC: "" },
       presetId: "stg24",
       flour1Id: "caputo_pizzeria",
       rescueType: "water",
@@ -510,8 +525,11 @@
 
     function paintDoughTab() {
       var isTeglia = state.style === "teglia";
+      var isPala = state.style === "pala";
       if (isTeglia) {
         state.recipe.ballWeight = PM.calculateTegliaWeight(state.tegliaW, state.tegliaD, state.tegliaDensity);
+      } else if (isPala) {
+        state.recipe.ballWeight = PM.calculatePalaWeight(state.palaL, state.palaW, state.palaDensity);
       }
       var d = PM.calculateDough(state.recipe);
       var warns = PM.getDoughWarnings(state.recipe, state.style);
@@ -546,7 +564,13 @@
             stepBox("_tegliaD", "Profondità teglia", state.tegliaD, "cm", 2, false) +
           '</div>' +
           '<p class="muted" style="margin:0 0 8px">Peso calcolato: <strong>' + d.ballWeight + ' g / teglia</strong> (' + state.tegliaW + '×' + state.tegliaD + ' cm · densità ' + fmtNum(state.tegliaDensity) + ')</p>'
-        : '';
+        : (isPala
+          ? '<div class="stepper-grid" style="margin-bottom:9px">' +
+              stepBox("_palaL", "Lunghezza pala", state.palaL || 35, "cm", 2, false) +
+              stepBox("_palaW", "Larghezza pala", state.palaW || 22, "cm", 2, false) +
+            '</div>' +
+            '<p class="muted" style="margin:0 0 8px">Peso calcolato: <strong>' + d.ballWeight + ' g / pala</strong> (' + (state.palaL || 35) + '×' + (state.palaW || 22) + ' cm · densità ' + fmtNum(state.palaDensity || 0.55) + ')</p>'
+          : '');
 
       var flourOpts = '<option value="custom">Personalizzata (W manuale)</option>' + PM.FLOUR_CATALOG.map(function (fl) {
         var meta = fl.glutenFree ? ('Senza glutine · idro ' + fl.minHydro + '–' + fl.maxHydro + '%') : ('Tipo ' + fl.type + ' · W' + fl.w + ' (max ' + fl.maxHydro + '%)');
@@ -585,11 +609,47 @@
         '</div>' +
         '<p class="banner ok" style="margin-top:8px">' + esc(rescue.summary) + '</p></article>';
 
-      return '<div class="style-tabs">' +
-          '<button type="button" class="' + (!isTeglia ? 'is-on' : '') + '" data-action="style-mode" data-style="napoletana">🍕 Napoletana</button>' +
-          '<button type="button" class="' + (isTeglia ? 'is-on' : '') + '" data-action="style-mode" data-style="teglia">🟩 Teglia</button>' +
+      var nutr = PM.calculatePizzaNutrition(d, state.flour1Id, state.nutrTopping || "margherita");
+      var topOpts = Object.keys(PM.TOPPING_NUTRITION).map(function (k) {
+        return '<option value="' + k + '"' + (nutr.toppingId === k ? ' selected' : '') + '>' + esc(PM.TOPPING_NUTRITION[k].label) + '</option>';
+      }).join("");
+      var nutrCard = '<article class="card"><div class="row-between"><h3>🥗 Valori Nutrizionali (per pizza)</h3>' +
+        '<button class="ghost" type="button" data-action="copy-macros" style="padding:5px 10px;font-size:.76rem">📋 Copia</button></div>' +
+        '<div class="field" style="margin:6px 0 0"><select id="nutrToppingSelect">' + topOpts + '</select></div>' +
+        '<div class="nutr-grid">' +
+          '<div class="nutr-box"><span>Kcal</span><b>' + nutr.perPizza.kcal + '</b></div>' +
+          '<div class="nutr-box"><span>Carbo</span><b>' + nutr.perPizza.carbs + 'g</b></div>' +
+          '<div class="nutr-box"><span>Prot</span><b>' + nutr.perPizza.protein + 'g</b></div>' +
+          '<div class="nutr-box"><span>Grassi</span><b>' + nutr.perPizza.fat + 'g</b></div>' +
         '</div>' +
-        (!isTeglia ? '<div class="pills">' + presetsHtml + '</div>' : '') +
+        '<p class="muted" style="margin:6px 0 0;font-size:.74rem">Solo impasto: ' + nutr.doughOnly.kcal + ' kcal (' + nutr.doughOnly.carbs + 'g C · ' + nutr.doughOnly.protein + 'g P · ' + nutr.doughOnly.fat + 'g G)</p></article>';
+
+      var cmpPreset = PM.PRESETS.find(function (x) { return x.id === state.comparePresetId; }) || PM.PRESETS[0];
+      var dB = PM.calculateDough(cmpPreset);
+      var cmp = PM.compareDoughs(d, dB);
+      var fmtDelta = function (v, unit) {
+        if (!v) return '<span class="muted">0</span>';
+        return '<span class="' + (v > 0 ? 'cmp-pos' : 'cmp-neg') + '">' + (v > 0 ? '+' : '') + fmtNum(v) + (unit || '') + '</span>';
+      };
+      var cmpOpts = PM.PRESETS.map(function (pr) {
+        return '<option value="' + pr.id + '"' + (cmpPreset.id === pr.id ? ' selected' : '') + '>' + esc(pr.name) + '</option>';
+      }).join("");
+      var compareCard = '<article class="card"><h3>⚖️ Confronto Impasti (Attuale vs B)</h3>' +
+        '<div class="field" style="margin:6px 0 0"><label for="cmpSelect">Confronta con preset</label><select id="cmpSelect">' + cmpOpts + '</select></div>' +
+        '<table class="cmp-table"><thead><tr><th>Parametro</th><th>Attuale</th><th>' + esc(cmpPreset.name.slice(0, 14)) + '</th><th>Delta</th></tr></thead><tbody>' +
+          '<tr><td>Idratazione</td><td>' + d.hydration + '%</td><td>' + dB.hydration + '%</td><td>' + fmtDelta(cmp.hydration, '%') + '</td></tr>' +
+          '<tr><td>Farina</td><td>' + d.flour + 'g</td><td>' + dB.flour + 'g</td><td>' + fmtDelta(cmp.flour, 'g') + '</td></tr>' +
+          '<tr><td>Acqua</td><td>' + d.water + 'g</td><td>' + dB.water + 'g</td><td>' + fmtDelta(cmp.water, 'g') + '</td></tr>' +
+          '<tr><td>Lievito LBF</td><td>' + fmtNum(d.freshYeastG) + 'g</td><td>' + fmtNum(dB.freshYeastG) + 'g</td><td>' + fmtDelta(cmp.freshYeastG, 'g') + '</td></tr>' +
+          '<tr><td>Ore totali</td><td>' + d.totalHours + 'h</td><td>' + dB.totalHours + 'h</td><td>' + fmtDelta(cmp.totalHours, 'h') + '</td></tr>' +
+        '</tbody></table></article>';
+
+      return '<div class="style-tabs">' +
+          '<button type="button" class="' + (!isTeglia && !isPala ? 'is-on' : '') + '" data-action="style-mode" data-style="napoletana">🍕 Tonda</button>' +
+          '<button type="button" class="' + (isTeglia ? 'is-on' : '') + '" data-action="style-mode" data-style="teglia">🟩 Teglia</button>' +
+          '<button type="button" class="' + (isPala ? 'is-on' : '') + '" data-action="style-mode" data-style="pala">🥖 Pala</button>' +
+        '</div>' +
+        (!isTeglia && !isPala ? '<div class="pills">' + presetsHtml + '</div>' : '') +
         '<article class="card sticky-doses">' +
           '<div class="row-between"><div><p class="eyebrow">DOSI IMPASTO · ' + d.totalWeight + ' G</p></div>' +
           '<div class="seg">' +
@@ -607,13 +667,15 @@
           '<button class="ghost" type="button" data-action="share-recipe-link" style="padding:6px 10px;font-size:.76rem;white-space:nowrap">🔗 Link ricetta</button></div>' +
         '</article>' +
         '<article class="card">' +
-          '<h2>Parametri ' + (isTeglia ? 'Teglia' : 'Napoletana') + '</h2>' +
+          '<h2>Parametri ' + (isTeglia ? 'Teglia' : (isPala ? 'Pala Romana' : 'Napoletana')) + '</h2>' +
           tegliaBox +
           '<div class="stepper-grid">' +
-            stepBox("balls", isTeglia ? "Numero teglie" : "Panetti", d.balls, "", 1, false) +
+            stepBox("balls", isTeglia ? "Numero teglie" : (isPala ? "Numero pale" : "Panetti"), d.balls, "", 1, false) +
             (isTeglia
               ? stepBox("_tegliaDens", "Spessore (g/cm²)", state.tegliaDensity, "", 0.05, false)
-              : stepBox("ballWeight", "Peso panetto", d.ballWeight, "g", 5, false)) +
+              : (isPala
+                ? stepBox("_palaDens", "Spessore (g/cm²)", state.palaDensity || 0.55, "", 0.05, false)
+                : stepBox("ballWeight", "Peso panetto", d.ballWeight, "g", 5, false))) +
             stepBox("hydration", "Idratazione", d.hydration, "%", 1, !!warns.hydration) +
             stepBox("saltPct", "Sale", d.saltPct, "%", 0.1, !!warns.saltPct) +
             stepBox("taHours", "Liev. TA", d.taHours, "h", 1, false) +
@@ -653,6 +715,8 @@
         }).join("") +
         '</article>' +
         blendCard +
+        nutrCard +
+        compareCard +
         rescueCard;
     }
 
@@ -682,6 +746,14 @@
         (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
         '</article>' +
         '<article class="card"><h3>Tabella di marcia (' + d.totalHours + 'h totali)</h3>' + rows + '</article>' +
+        '<article class="card"><h3>🌡️ Registro Temperature</h3>' +
+        '<p class="muted">Annota le temperature reali per capire perché una lievitazione è andata diversamente.</p>' +
+        '<div class="stepper-grid" style="margin-top:8px">' +
+          '<div class="field"><label>Ambiente impasto (°C)</label><input type="text" inputmode="decimal" class="temp-inp" data-tkey="mixAmb" value="' + esc((state.tempLog && state.tempLog.mixAmb) || "") + '" placeholder="es. 21,5"></div>' +
+          '<div class="field"><label>Chiusura impasto (°C)</label><input type="text" inputmode="decimal" class="temp-inp" data-tkey="mixClose" value="' + esc((state.tempLog && state.tempLog.mixClose) || "") + '" placeholder="es. 24,0"></div>' +
+          '<div class="field"><label>Ambiente staglio (°C)</label><input type="text" inputmode="decimal" class="temp-inp" data-tkey="ballAmb" value="' + esc((state.tempLog && state.tempLog.ballAmb) || "") + '" placeholder="es. 22,0"></div>' +
+          '<div class="field"><label>Platea forno (°C)</label><input type="text" inputmode="decimal" class="temp-inp" data-tkey="ovenC" value="' + esc((state.tempLog && state.tempLog.ovenC) || "") + '" placeholder="es. 440"></div>' +
+        '</div></article>' +
         '<article class="card"><h3>Timer rapidi Forno &amp; Pieghe</h3>' +
         '<p class="muted">Funzionano sul blocco schermo, nell’Isola Dinamica e in modalità Solo Watch (Amazfit).</p>' +
         '<div class="btn-row">' +
@@ -902,13 +974,18 @@
       var act = btn.getAttribute("data-action");
       if (act === "style-mode") {
         var st = btn.getAttribute("data-style");
-        if (st === "teglia" || st === "napoletana") {
+        if (st === "teglia" || st === "napoletana" || st === "pala") {
           state.style = st;
           if (st === "teglia") {
             state.recipe.balls = Math.min(state.recipe.balls || 1, 2);
             state.recipe.hydration = Math.max(75, state.recipe.hydration || 80);
             state.recipe.oilPct = state.recipe.oilPct || 2.5;
             state.recipe.ballWeight = PM.calculateTegliaWeight(state.tegliaW, state.tegliaD, state.tegliaDensity);
+          } else if (st === "pala") {
+            state.recipe.balls = Math.min(state.recipe.balls || 2, 3);
+            state.recipe.hydration = Math.max(76, state.recipe.hydration || 78);
+            state.recipe.oilPct = state.recipe.oilPct || 2.0;
+            state.recipe.ballWeight = PM.calculatePalaWeight(state.palaL || 35, state.palaW || 22, state.palaDensity || 0.55);
           } else {
             var pr = PM.PRESETS.find(function (x) { return x.id === state.presetId; }) || PM.PRESETS[0];
             state.recipe = Object.assign({}, pr);
@@ -916,6 +993,15 @@
           saveState(); haptic("click"); render();
         }
         return;
+      }
+      if (act === "copy-macros") {
+        var dM = PM.calculateDough(state.recipe);
+        var nM = PM.calculatePizzaNutrition(dM, state.flour1Id, state.nutrTopping || "margherita");
+        var txt = "Pizza " + nM.toppingLabel + ": " + nM.perPizza.kcal + " kcal (Carbo " + nM.perPizza.carbs + "g · Prot " + nM.perPizza.protein + "g · Grassi " + nM.perPizza.fat + "g)";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { showToast("Macro copiati!", "ok"); }).catch(function () { showToast(txt, "ok"); });
+        } else { showToast(txt, "ok"); }
+        haptic("tick"); return;
       }
       if (act === "preset") {
         var p = PM.PRESETS.find(function (x) { return x.id === btn.getAttribute("data-id"); });
@@ -961,6 +1047,9 @@
         else if (f === "_tegliaW") state.tegliaW = Math.max(18, Math.min(60, Math.round(state.tegliaW + delta)));
         else if (f === "_tegliaD") state.tegliaD = Math.max(18, Math.min(60, Math.round(state.tegliaD + delta)));
         else if (f === "_tegliaDens") state.tegliaDensity = Math.round(Math.max(0.45, Math.min(0.9, state.tegliaDensity + delta)) * 100) / 100;
+        else if (f === "_palaL") state.palaL = Math.max(22, Math.min(60, Math.round((state.palaL || 35) + delta)));
+        else if (f === "_palaW") state.palaW = Math.max(15, Math.min(38, Math.round((state.palaW || 22) + delta)));
+        else if (f === "_palaDens") state.palaDensity = Math.round(Math.max(0.4, Math.min(0.8, (state.palaDensity || 0.55) + delta)) * 100) / 100;
         else if (f === "_rescueG") state.rescueG = Math.max(0, Math.min(1000, Math.round((state.rescueG + delta) * 10) / 10));
         else state.recipe[f] = Math.round(((Number(state.recipe[f]) || 0) + delta) * 10) / 10;
         saveState(); haptic("tick"); render(); return;
@@ -1162,6 +1251,19 @@
         if (fl) { state.recipe.flour1Name = fl.name; state.recipe.flour1W = fl.w; }
         saveState(); render(); return;
       }
+      if (ev.target.id === "nutrToppingSelect") {
+        state.nutrTopping = ev.target.value;
+        saveState(); render(); return;
+      }
+      if (ev.target.id === "cmpSelect") {
+        state.comparePresetId = ev.target.value;
+        saveState(); render(); return;
+      }
+      if (ev.target.classList && ev.target.classList.contains("temp-inp")) {
+        if (!state.tempLog) state.tempLog = {};
+        state.tempLog[ev.target.getAttribute("data-tkey")] = ev.target.value;
+        saveState(); return;
+      }
       if (ev.target.id === "bakeAtInput") {
         state.bakeAt = ev.target.value;
         saveState(); render(); return;
@@ -1204,6 +1306,16 @@
     });
 
     var PIZZA_CHANGELOG = [
+      {
+        version: "v1.6.0",
+        date: "Oggi",
+        items: [
+          "Modalità Pala Romana (🥖 Pala) con calcolo peso automatico su dimensioni e spessore.",
+          "Valori nutrizionali per pizza (kcal, carbo, proteine, grassi) su farine normali e senza glutine + copia rapida macro.",
+          "Confronto impasti A vs B affiancati con differenze esatte su idratazione, farina, acqua, lievito e ore.",
+          "Registro Temperature per fase nella Timeline (ambiente, chiusura impasto, staglio e forno)."
+        ]
+      },
       {
         version: "v1.5.0",
         date: "Oggi",

@@ -586,6 +586,81 @@
     return Math.round((w * d * dens) / 5) * 5;
   }
 
+  function calculatePalaWeight(lengthCm, widthCm, density) {
+    var l = clamp(lengthCm != null ? lengthCm : 35, 20, 65);
+    var w = clamp(widthCm != null ? widthCm : 22, 14, 40);
+    var dens = clamp(density != null ? density : 0.55, 0.4, 0.8);
+    return Math.round((l * w * dens) / 5) * 5;
+  }
+
+  var TOPPING_NUTRITION = {
+    base: { label: "Solo base (senza condimento)", kcal: 0, carbs: 0, protein: 0, fat: 0 },
+    margherita: { label: "Margherita", kcal: 335, carbs: 8, protein: 19, fat: 25 },
+    diavola: { label: "Diavola", kcal: 485, carbs: 8, protein: 28, fat: 38 },
+    bufalina: { label: "Bufalina", kcal: 395, carbs: 8, protein: 18, fat: 32 },
+    marinara: { label: "Marinara", kcal: 135, carbs: 9, protein: 2, fat: 11 },
+    mortadella: { label: "Mortadella & Pistacchio", kcal: 640, carbs: 10, protein: 32, fat: 52 },
+    salsiccia: { label: "Salsiccia & Friarielli", kcal: 560, carbs: 9, protein: 31, fat: 44 }
+  };
+
+  function calculatePizzaNutrition(dough, flourId, toppingId) {
+    var d = dough || calculateDough({});
+    var fl = FLOUR_CATALOG.find(function (x) { return x.id === flourId; });
+    var balls = Math.max(1, Number(d.balls) || 1);
+    var flourPerBall = d.flour / balls;
+    var oilPerBall = (Number(d.oil) || 0) / balls;
+    var isGf = !!(fl && fl.glutenFree);
+    // Per 100g flour
+    var fKcal = isGf ? 348 : 352;
+    var fCarb = isGf ? 81.5 : 72.5;
+    var fProt = fl ? (Number(fl.protein) || (isGf ? 1.5 : 12.5)) : 12.5;
+    var fFat = isGf ? 0.9 : 1.1;
+
+    var dKcal = (flourPerBall * fKcal / 100) + (oilPerBall * 9);
+    var dCarb = flourPerBall * fCarb / 100;
+    var dProt = flourPerBall * fProt / 100;
+    var dFat = (flourPerBall * fFat / 100) + oilPerBall;
+
+    var top = TOPPING_NUTRITION[toppingId] || TOPPING_NUTRITION.margherita;
+    return {
+      toppingId: TOPPING_NUTRITION[toppingId] ? toppingId : "margherita",
+      toppingLabel: top.label,
+      perPizza: {
+        kcal: Math.round(dKcal + top.kcal),
+        carbs: Math.round(dCarb + top.carbs),
+        protein: Math.round(dProt + top.protein),
+        fat: Math.round(dFat + top.fat)
+      },
+      doughOnly: {
+        kcal: Math.round(dKcal),
+        carbs: Math.round(dCarb),
+        protein: Math.round(dProt),
+        fat: Math.round(dFat)
+      }
+    };
+  }
+
+  function compareDoughs(doughA, doughB) {
+    var a = doughA || calculateDough({});
+    var b = doughB || calculateDough({});
+    var diff = function (va, vb, dec) {
+      var d = (Number(va) || 0) - (Number(vb) || 0);
+      var m = Math.pow(10, dec || 0);
+      return Math.round(d * m) / m;
+    };
+    return {
+      hydration: diff(a.hydration, b.hydration, 1),
+      flour: diff(a.flour, b.flour, 0),
+      water: diff(a.water, b.water, 0),
+      salt: diff(a.salt, b.salt, 1),
+      oil: diff(a.oil, b.oil, 1),
+      freshYeastG: diff(a.freshYeastG, b.freshYeastG, 2),
+      totalHours: diff(a.totalHours, b.totalHours, 1),
+      ballWeight: diff(a.ballWeight, b.ballWeight, 0),
+      totalWeight: diff(a.totalWeight, b.totalWeight, 0)
+    };
+  }
+
   function getDoughWarnings(raw, style) {
     var p = raw || {};
     var isTeglia = style === "teglia";
@@ -840,6 +915,10 @@
     TOPPING_PRESETS: TOPPING_PRESETS,
     calculateDough: calculateDough,
     calculateTegliaWeight: calculateTegliaWeight,
+    calculatePalaWeight: calculatePalaWeight,
+    TOPPING_NUTRITION: TOPPING_NUTRITION,
+    calculatePizzaNutrition: calculatePizzaNutrition,
+    compareDoughs: compareDoughs,
     getDoughWarnings: getDoughWarnings,
     calculateWaterTemp: calculateWaterTemp,
     buildTimeline: buildTimeline,
