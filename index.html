@@ -8,7 +8,7 @@
   <title>Pizza · Napoletana Coach</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <script src="./assets/pizza-math.js?v=1.4.0"></script>
+  <script src="./assets/pizza-math.js?v=1.5.0"></script>
   <style>
     :root {
       --bg: #0b0807;
@@ -214,6 +214,16 @@
     @media (prefers-reduced-motion: reduce) {
       .card, .tab-btn[aria-current="page"], .tl-check.is-done, .timer-bar.is-urgent, .toast-pill { animation: none !important; }
     }
+    .cl-backdrop { position: fixed; inset: 0; z-index: 9999; background: rgba(11,8,7,.68); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+    .cl-sheet { width: 100%; max-width: 440px; max-height: 80vh; overflow-y: auto; background: var(--card-solid); color: var(--fg); border-radius: 26px; padding: 20px; border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+    .cl-top { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .cl-top h3 { margin: 0; font-size: 1.1rem; flex: 1; }
+    .cl-pill { font-size: .74rem; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: rgba(239,68,68,.16); color: var(--accent); }
+    .cl-block { padding: 10px 0; border-top: 1px solid var(--line); }
+    .cl-block:first-child { border-top: 0; padding-top: 0; }
+    .cl-block ul { margin: 6px 0 0; padding-left: 18px; font-size: .86rem; line-height: 1.45; }
+    .cl-block li { margin-bottom: 4px; }
+    .gf-note { margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: rgba(74,222,128,.11); border: 1px solid rgba(74,222,128,.28); font-size: .8rem; line-height: 1.4; }
   </style>
 </head>
 <body>
@@ -264,7 +274,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.4.0";
+    var APP_VER = "v1.5.0";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -539,15 +549,22 @@
         : '';
 
       var flourOpts = '<option value="custom">Personalizzata (W manuale)</option>' + PM.FLOUR_CATALOG.map(function (fl) {
-        return '<option value="' + fl.id + '"' + (state.flour1Id === fl.id ? ' selected' : '') + '>' + esc(fl.name) + ' · Tipo ' + fl.type + ' · W' + fl.w + ' (max ' + fl.maxHydro + '%)</option>';
+        var meta = fl.glutenFree ? ('Senza glutine · idro ' + fl.minHydro + '–' + fl.maxHydro + '%') : ('Tipo ' + fl.type + ' · W' + fl.w + ' (max ' + fl.maxHydro + '%)');
+        return '<option value="' + fl.id + '"' + (state.flour1Id === fl.id ? ' selected' : '') + '>' + esc(fl.name) + ' · ' + meta + '</option>';
       }).join("");
+      var selectedFlour = PM.FLOUR_CATALOG.find(function (x) { return x.id === state.flour1Id; });
       var flourFitWarn = PM.checkFlourFit(state.flour1Id, d);
-      var blendCard = '<article class="card"><div class="row-between"><h3>🌾 Farina &amp; Blend</h3><span class="badge">Consigliata ' + esc(d.recommendedW) + '</span></div>' +
+      var gfBox = (selectedFlour && selectedFlour.glutenFree)
+        ? ('<div class="gf-note"><strong>🌾 Scheda Senza Glutine:</strong> ' + esc(selectedFlour.notes) +
+          '<div style="margin-top:8px"><button class="secondary" type="button" data-action="apply-gf-rec">Applica idro ' + selectedFlour.recHydro + '% + olio ' + fmtNum(selectedFlour.oilRec) + '%</button></div></div>')
+        : '';
+      var blendCard = '<article class="card"><div class="row-between"><h3>🌾 Farina &amp; Blend</h3><span class="badge">' + (selectedFlour && selectedFlour.glutenFree ? 'Senza glutine' : ('Consigliata ' + esc(d.recommendedW))) + '</span></div>' +
         '<div class="field" style="margin-bottom:8px"><label for="flourSelect">Farina principale in dispensa</label><select id="flourSelect">' + flourOpts + '</select></div>' +
         '<div class="stepper-grid">' +
         stepBox("flour1Pct", "Quota farina 1", d.blend.f1Pct, "%", 5, false) +
         stepBox("flour1W", "Forza W farina 1", d.blend.f1W, "W", 10, false) +
         '</div>' +
+        gfBox +
         (flourFitWarn ? '<div class="warn-pill">ⓘ ' + esc(flourFitWarn) + '</div>' : '') +
         (d.blend.f2Pct > 0
           ? '<p class="muted" style="margin-top:8px"><strong>' + d.blend.f1G + ' g</strong> ' + esc(d.blend.f1Name) + ' + <strong>' + d.blend.f2G + ' g</strong> ' + esc(d.blend.f2Name) + ' → <b>W medio ' + d.blend.avgW + '</b></p>'
@@ -586,7 +603,8 @@
             '<div class="dose-chip' + (weighed.salt ? ' is-weighed' : '') + '" data-action="weigh-chip" data-key="salt"><span>' + (weighed.salt ? '✓ ' : '') + 'Sale</span><b>' + fmtNum(d.salt) + ' g</b></div>' +
             '<div class="dose-chip hi' + (weighed.yeast ? ' is-weighed' : '') + '" data-action="weigh-chip" data-key="yeast"><span>' + (weighed.yeast ? '✓ ' : '') + y.code + '</span><b>' + fmtNum(y.g) + ' g</b></div>' +
           '</div>' +
-          '<p class="muted" style="margin:6px 0 0;font-size:.76rem">' + y.code + ' (' + y.name + ') · ' + esc(y.alt) + (d.oil > 0 ? (' · Olio ' + fmtNum(d.oil) + 'g') : '') + '</p>' +
+          '<div class="row-between" style="margin-top:8px"><p class="muted" style="margin:0;font-size:.76rem">' + y.code + ' (' + y.name + ') · ' + esc(y.alt) + (d.oil > 0 ? (' · Olio ' + fmtNum(d.oil) + 'g') : '') + '</p>' +
+          '<button class="ghost" type="button" data-action="share-recipe-link" style="padding:6px 10px;font-size:.76rem;white-space:nowrap">🔗 Link ricetta</button></div>' +
         '</article>' +
         '<article class="card">' +
           '<h2>Parametri ' + (isTeglia ? 'Teglia' : 'Napoletana') + '</h2>' +
@@ -822,6 +840,7 @@
         '<p class="muted">' + (n ? ('Android: <strong>' + esc(appVer || "1.0.0") + '</strong> · ') : '') + 'Interfaccia web: <strong>' + APP_VER + '</strong></p>' +
         '<div class="btn-row">' +
           (n ? '<button class="secondary" type="button" data-action="check-update">Controlla aggiornamenti</button>' : '') +
+          '<button class="secondary" type="button" data-action="show-changelog">✦ Novità ' + APP_VER + '</button>' +
           '<button class="ghost" type="button" data-action="reload-web">Ricarica interfaccia</button>' +
         '</div>' +
         (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
@@ -900,9 +919,40 @@
       }
       if (act === "preset") {
         var p = PM.PRESETS.find(function (x) { return x.id === btn.getAttribute("data-id"); });
-        if (p) { state.presetId = p.id; state.recipe = Object.assign({}, p); saveState(); haptic("click"); render(); }
+        if (p) {
+          state.presetId = p.id;
+          state.recipe = Object.assign({}, p);
+          if (p.flour1Id) state.flour1Id = p.flour1Id;
+          saveState(); haptic("click"); render();
+        }
         return;
       }
+      if (act === "apply-gf-rec") {
+        var flRec = PM.FLOUR_CATALOG.find(function (x) { return x.id === state.flour1Id; });
+        if (flRec && flRec.glutenFree) {
+          state.recipe.hydration = flRec.recHydro;
+          state.recipe.oilPct = flRec.oilRec;
+          state.recipe.flour1Pct = 100;
+          saveState(); haptic("click"); render();
+          showToast("Impostati " + flRec.recHydro + "% idro + " + fmtNum(flRec.oilRec) + "% olio per " + flRec.name, "ok");
+        }
+        return;
+      }
+      if (act === "share-recipe-link") {
+        var baseUrl = (location.origin && location.origin !== "null" ? (location.origin + location.pathname) : "https://chrisquire80.github.io/pizza/");
+        var fullUrl = baseUrl + PM.encodeRecipeParams(state);
+        var shareText = "Ricetta Pizza (" + (state.style === "teglia" ? "Teglia" : "Napoletana") + " · " + state.recipe.hydration + "% idro): " + fullUrl;
+        if (navigator.share) {
+          navigator.share({ title: "Ricetta Pizza", text: shareText, url: fullUrl }).catch(function () {});
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(fullUrl).then(function () { showToast("Link ricetta copiato!", "ok"); }).catch(function () { showToast(fullUrl, "ok"); });
+        } else {
+          showToast("Link pronto: " + fullUrl, "ok");
+        }
+        haptic("click");
+        return;
+      }
+      if (act === "show-changelog") { openChangelogModal(); return; }
       if (act === "step") {
         var f = btn.getAttribute("data-field");
         var delta = Number(btn.getAttribute("data-delta")) || 0;
@@ -1153,10 +1203,75 @@
       }
     });
 
+    var PIZZA_CHANGELOG = [
+      {
+        version: "v1.5.0",
+        date: "Oggi",
+        items: [
+          "Schede farine senza glutine: Caputo Fioreglut e Royalfibra con idratazione consigliata (75–85%), preset dedicato e note di lavorazione.",
+          "Condivisione ricetta via link (🔗 Link ricetta): genera un URL con tutti i parametri che precompila l'impasto all'apertura.",
+          "Schermata «Novità» in app (riapribile da Altro → Aggiornamento App)."
+        ]
+      },
+      {
+        version: "v1.4.0",
+        date: "Recente",
+        items: [
+          "Animazioni fluide 120Hz, anello SVG timer, toast flottanti e spunta pesatura ingredienti."
+        ]
+      }
+    ];
+    function openChangelogModal() {
+      var old = document.getElementById("pizzaChangelogModal");
+      if (old) old.remove();
+      var html = PIZZA_CHANGELOG.map(function (rel) {
+        return '<div class="cl-block"><div class="row-between"><strong>' + esc(rel.version) + '</strong><span class="muted" style="font-size:.76rem">' + esc(rel.date) + '</span></div><ul>' +
+          rel.items.map(function (it) { return '<li>' + esc(it) + '</li>'; }).join("") + '</ul></div>';
+      }).join("");
+      var wrap = document.createElement("div");
+      wrap.id = "pizzaChangelogModal";
+      wrap.className = "cl-backdrop";
+      wrap.innerHTML = '<div class="cl-sheet"><div class="cl-top"><span>🍕</span><h3>Novità di Pizza</h3><span class="cl-pill">' + esc(APP_VER) + '</span></div>' + html +
+        '<button type="button" class="primary" style="width:100%;margin-top:14px" id="closeClBtn">Ho capito</button></div>';
+      function close() {
+        try { localStorage.setItem("pizza-seen-version", APP_VER); } catch (e) {}
+        wrap.remove();
+      }
+      wrap.addEventListener("click", function (ev) {
+        if (ev.target === wrap || ev.target.id === "closeClBtn") close();
+      });
+      document.body.appendChild(wrap);
+    }
+    function applyRecipeFromUrl() {
+      if (typeof location === "undefined" || !location.search) return false;
+      var dec = PM.decodeRecipeParams(location.search);
+      if (!dec || !dec.found || !dec.patch) return false;
+      state.style = dec.patch.style;
+      state.flour1Id = dec.patch.flour1Id;
+      state.yeastMode = dec.patch.yeastMode;
+      state.recipe = Object.assign({}, state.recipe, dec.patch.recipe);
+      if (dec.patch.style === "teglia") {
+        state.tegliaW = dec.patch.tegliaW;
+        state.tegliaD = dec.patch.tegliaD;
+        state.tegliaDensity = dec.patch.tegliaDensity;
+      }
+      state.tab = "dough";
+      saveState();
+      try { history.replaceState(null, "", location.pathname); } catch (e) {}
+      return true;
+    }
+
     loadAll();
+    var loadedFromUrl = applyRecipeFromUrl();
     applyTheme();
     syncNativePrefs();
     render();
+    if (loadedFromUrl) showToast("Ricetta caricata dal link!", "ok");
+    setTimeout(function () {
+      try {
+        if (localStorage.getItem("pizza-seen-version") !== APP_VER) openChangelogModal();
+      } catch (e) {}
+    }, 800);
     var nBoot = native();
     if (nBoot && typeof nBoot.checkUpdate === "function") { try { nBoot.checkUpdate(); } catch (e) {} }
     if ("serviceWorker" in navigator) {

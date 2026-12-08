@@ -49,6 +49,15 @@
       taHours: 6, ambientC: 21, tcHours: 18, prefType: "poolish", prefPct: 40,
       flour1Name: "Tipo 00 W300", flour1W: 300, flour1Pct: 100, flour2Name: "Tipo 1", flour2W: 260,
       preheatMin: 45, bakeTempC: 450, bakeSec: 85
+    },
+    {
+      id: "gf24",
+      name: "Senza Glutine (Fioreglut)",
+      sub: "80% idro · 3% olio · 4h TA + 16h frigo",
+      balls: 4, ballWeight: 260, hydration: 80, saltPct: 2.5, oilPct: 3,
+      taHours: 4, ambientC: 21, tcHours: 16, prefType: "direct", prefPct: 0,
+      flour1Id: "caputo_fioreglut", flour1Name: "Caputo Fioreglut (Senza Glutine)", flour1W: 240, flour1Pct: 100, flour2Name: "Royalfibra (Senza Glutine)", flour2W: 240,
+      preheatMin: 45, bakeTempC: 430, bakeSec: 95
     }
   ];
 
@@ -679,6 +688,8 @@
 
 
   var FLOUR_CATALOG = [
+    { id: "caputo_fioreglut", name: "Caputo Fioreglut (Senza Glutine)", type: "GF", w: 240, protein: 1.0, glutenFree: true, minHydro: 76, recHydro: 80, maxHydro: 88, maxHours: 24, oilRec: 3, notes: "Senza glutine: idratazione consigliata 78–85% + 3% olio EVO. Nessuna incordatura o pieghe classiche: mescola bene e lascia riposare." },
+    { id: "royalfibra_gf", name: "Royalfibra (Senza Glutine)", type: "GF", w: 240, protein: 3.5, glutenFree: true, minHydro: 74, recHydro: 78, maxHydro: 86, maxHours: 24, oilRec: 2.5, notes: "Senza glutine ad alto contenuto di fibre: idratazione consigliata 75–82% + 2,5% olio EVO. Ottima tenuta sia tonda che in teglia." },
     { id: "caputo_pizzeria", name: "Caputo Pizzeria (Blu)", type: "00", w: 270, protein: 12.5, maxHydro: 68, maxHours: 36 },
     { id: "caputo_cuoco", name: "Caputo Cuoco (Rossa)", type: "00", w: 310, protein: 13.0, maxHydro: 72, maxHours: 72 },
     { id: "caputo_nuvola", name: "Caputo Nuvola", type: "0", w: 275, protein: 12.5, maxHydro: 72, maxHours: 36 },
@@ -695,6 +706,9 @@
     var f = FLOUR_CATALOG.find(function (x) { return x.id === flourId; });
     if (!f || !dough) return null;
     var issues = [];
+    if (f.minHydro && dough.hydration < f.minHydro) {
+      issues.push("Idratazione " + dough.hydration + "% troppo bassa per " + f.name + " (consigliata " + f.minHydro + "–" + f.maxHydro + "%).");
+    }
     if (dough.hydration > f.maxHydro) {
       issues.push("Idratazione " + dough.hydration + "% oltre il limite consigliato per " + f.name + " (max ~" + f.maxHydro + "%).");
     }
@@ -702,6 +716,82 @@
       issues.push("Maturazione " + dough.totalHours + "h lunga per " + f.name + " (ideale fino a " + f.maxHours + "h).");
     }
     return issues.length ? issues.join(" ") : null;
+  }
+
+  function encodeRecipeParams(st) {
+    var s = st || {};
+    var r = s.recipe || {};
+    var params = [
+      "r=1",
+      "st=" + encodeURIComponent(s.style === "teglia" ? "teglia" : "napoletana"),
+      "b=" + encodeURIComponent(r.balls != null ? r.balls : 4),
+      "bw=" + encodeURIComponent(r.ballWeight != null ? r.ballWeight : 265),
+      "h=" + encodeURIComponent(r.hydration != null ? r.hydration : 65),
+      "sa=" + encodeURIComponent(r.saltPct != null ? r.saltPct : 2.8),
+      "o=" + encodeURIComponent(r.oilPct != null ? r.oilPct : 0),
+      "ta=" + encodeURIComponent(r.taHours != null ? r.taHours : 6),
+      "tc=" + encodeURIComponent(r.tcHours != null ? r.tcHours : 18),
+      "ac=" + encodeURIComponent(r.ambientC != null ? r.ambientC : 21),
+      "pt=" + encodeURIComponent(r.prefType || "direct"),
+      "pp=" + encodeURIComponent(r.prefPct || 0),
+      "fl=" + encodeURIComponent(s.flour1Id || "custom"),
+      "fp=" + encodeURIComponent(r.flour1Pct != null ? r.flour1Pct : 100),
+      "fw=" + encodeURIComponent(r.flour1W != null ? r.flour1W : 280),
+      "ym=" + encodeURIComponent(s.yeastMode || "lbf")
+    ];
+    if (s.style === "teglia") {
+      params.push("tw=" + encodeURIComponent(s.tegliaW || 40));
+      params.push("td=" + encodeURIComponent(s.tegliaD || 30));
+      params.push("tn=" + encodeURIComponent(s.tegliaDensity || 0.65));
+    }
+    return "?" + params.join("&");
+  }
+
+  function decodeRecipeParams(searchStr) {
+    var q = String(searchStr || "").replace(/^\?/, "");
+    if (!q) return { found: false, patch: null };
+    var map = {};
+    var parts = q.split("&");
+    for (var i = 0; i < parts.length; i++) {
+      var kv = parts[i].split("=");
+      if (kv.length >= 2) map[decodeURIComponent(kv[0])] = decodeURIComponent(kv.slice(1).join("="));
+    }
+    if (map.r !== "1") return { found: false, patch: null };
+    var num = function (k, fallback) {
+      var v = Number(map[k]);
+      return isFinite(v) ? v : fallback;
+    };
+    var style = map.st === "teglia" ? "teglia" : "napoletana";
+    var flourId = map.fl || "custom";
+    var flObj = FLOUR_CATALOG.find(function (x) { return x.id === flourId; });
+    var recipe = {
+      balls: Math.round(clamp(num("b", 4), 1, 30)),
+      ballWeight: Math.round(clamp(num("bw", 265), 160, 1500)),
+      hydration: clamp(num("h", 65), 50, 95),
+      saltPct: round1(clamp(num("sa", 2.8), 1.5, 4.0)),
+      oilPct: round1(clamp(num("o", 0), 0, 8)),
+      taHours: clamp(num("ta", 6), 1, 48),
+      tcHours: clamp(num("tc", 18), 0, 96),
+      ambientC: round1(clamp(num("ac", 21), 14, 34)),
+      prefType: (map.pt === "biga" || map.pt === "poolish") ? map.pt : "direct",
+      prefPct: clamp(num("pp", 0), 0, 100),
+      flour1Pct: Math.round(clamp(num("fp", 100), 10, 100)),
+      flour1W: Math.round(clamp(num("fw", flObj ? flObj.w : 280), 160, 420)),
+      flour1Name: flObj ? flObj.name : "Tipo 00"
+    };
+    var patch = {
+      style: style,
+      flour1Id: flourId,
+      yeastMode: (map.ym === "lsa" || map.ym === "lsi") ? map.ym : "lbf",
+      recipe: recipe
+    };
+    if (style === "teglia") {
+      patch.tegliaW = Math.round(clamp(num("tw", 40), 18, 60));
+      patch.tegliaD = Math.round(clamp(num("td", 30), 18, 60));
+      patch.tegliaDensity = round2(clamp(num("tn", 0.65), 0.45, 0.9));
+      patch.recipe.ballWeight = calculateTegliaWeight(patch.tegliaW, patch.tegliaD, patch.tegliaDensity);
+    }
+    return { found: true, patch: patch };
   }
 
   /**
@@ -743,6 +833,8 @@
     PRESETS: PRESETS,
     FLOUR_CATALOG: FLOUR_CATALOG,
     checkFlourFit: checkFlourFit,
+    encodeRecipeParams: encodeRecipeParams,
+    decodeRecipeParams: decodeRecipeParams,
     calculateDoughRescue: calculateDoughRescue,
     buildMixerSteps: buildMixerSteps,
     TOPPING_PRESETS: TOPPING_PRESETS,

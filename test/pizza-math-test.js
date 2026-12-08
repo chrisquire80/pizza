@@ -125,3 +125,53 @@ test("Dough rescue calculator rebalances excess water, flour, or salt accurately
   assert.strictEqual(rS.addFlour, 100);
   assert.strictEqual(rS.addWater, 65);
 });
+
+
+test("Gluten-free flours (Fioreglut & Royalfibra) validate hydration range and hours", () => {
+  const fiore = PM.FLOUR_CATALOG.find(x => x.id === "caputo_fioreglut");
+  const royal = PM.FLOUR_CATALOG.find(x => x.id === "royalfibra_gf");
+  assert.ok(fiore && fiore.glutenFree && fiore.recHydro === 80);
+  assert.ok(royal && royal.glutenFree && royal.recHydro === 78);
+
+  const lowHydro = PM.calculateDough({ balls: 4, ballWeight: 260, hydration: 65, saltPct: 2.5, oilPct: 3, taHours: 4, tcHours: 12, ambientC: 21 });
+  const warnLow = PM.checkFlourFit("caputo_fioreglut", lowHydro);
+  assert.ok(warnLow && warnLow.includes("troppo bassa"));
+
+  const idealGf = PM.calculateDough({ balls: 4, ballWeight: 260, hydration: 80, saltPct: 2.5, oilPct: 3, taHours: 4, tcHours: 16, ambientC: 21 });
+  assert.strictEqual(PM.checkFlourFit("caputo_fioreglut", idealGf), null);
+  assert.strictEqual(PM.checkFlourFit("royalfibra_gf", idealGf), null);
+});
+
+test("Recipe share link encodes and decodes Napoletana GF and Teglia parameters accurately", () => {
+  const st1 = {
+    style: "napoletana",
+    flour1Id: "caputo_fioreglut",
+    yeastMode: "lsa",
+    recipe: { balls: 3, ballWeight: 260, hydration: 82, saltPct: 2.5, oilPct: 3, taHours: 4, tcHours: 16, ambientC: 21.5, prefType: "direct", prefPct: 0, flour1Pct: 100, flour1W: 240 }
+  };
+  const q1 = PM.encodeRecipeParams(st1);
+  assert.ok(q1.startsWith("?r=1&"));
+  const d1 = PM.decodeRecipeParams(q1);
+  assert.strictEqual(d1.found, true);
+  assert.strictEqual(d1.patch.flour1Id, "caputo_fioreglut");
+  assert.strictEqual(d1.patch.yeastMode, "lsa");
+  assert.strictEqual(d1.patch.recipe.hydration, 82);
+  assert.strictEqual(d1.patch.recipe.oilPct, 3);
+  assert.strictEqual(d1.patch.recipe.balls, 3);
+
+  const st2 = {
+    style: "teglia",
+    tegliaW: 40,
+    tegliaD: 30,
+    tegliaDensity: 0.65,
+    flour1Id: "royalfibra_gf",
+    yeastMode: "lbf",
+    recipe: { balls: 2, ballWeight: 780, hydration: 78, saltPct: 2.6, oilPct: 2.5, taHours: 5, tcHours: 18, ambientC: 20, prefType: "direct", prefPct: 0, flour1Pct: 100, flour1W: 240 }
+  };
+  const d2 = PM.decodeRecipeParams(PM.encodeRecipeParams(st2));
+  assert.strictEqual(d2.found, true);
+  assert.strictEqual(d2.patch.style, "teglia");
+  assert.strictEqual(d2.patch.tegliaW, 40);
+  assert.strictEqual(d2.patch.recipe.ballWeight, 780);
+  assert.strictEqual(PM.decodeRecipeParams("?foo=bar").found, false);
+});
