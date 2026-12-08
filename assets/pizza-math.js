@@ -871,6 +871,17 @@
     return { found: true, patch: patch };
   }
 
+  function filterDiaryEntries(entries, query) {
+    var list = Array.isArray(entries) ? entries : [];
+    var q = String(query || "").trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(function (item) {
+      if (!item) return false;
+      var hay = [item.title, item.flourLabel, item.note, item.dateLabel, String(item.hydration || "") + "%"].join(" ").toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+  }
+
   /**
    * Salva-impasto al volo: se scappa acqua, farina o sale in eccesso,
    * calcola i grammi esatti degli altri ingredienti da aggiungere per tornare alle % originali.
@@ -912,6 +923,7 @@
     checkFlourFit: checkFlourFit,
     encodeRecipeParams: encodeRecipeParams,
     decodeRecipeParams: decodeRecipeParams,
+    filterDiaryEntries: filterDiaryEntries,
     calculateDoughRescue: calculateDoughRescue,
     buildMixerSteps: buildMixerSteps,
     TOPPING_PRESETS: TOPPING_PRESETS,

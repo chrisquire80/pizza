@@ -203,3 +203,15 @@ test("Topping nutrition scales proportionally with ballWeight (Pala 425g vs Tond
   assert.ok(nPala.toppingScale > 1.6 && nPala.toppingScale < 1.66);
   assert.ok((nPala.perPizza.kcal - nPala.doughOnly.kcal) > (nTonda.perPizza.kcal - nTonda.doughOnly.kcal));
 });
+
+
+test("Diary global search filters entries by title, flour, hydration, or notes", () => {
+  const entries = [
+    { title: "Sabato Fioreglut", flourLabel: "Caputo Fioreglut", hydration: 80, note: "ottima crosta" },
+    { title: "STG Classica", flourLabel: "Caputo Pizzeria", hydration: 63, note: "forno 450" }
+  ];
+  assert.strictEqual(PM.filterDiaryEntries(entries, "fioreglut").length, 1);
+  assert.strictEqual(PM.filterDiaryEntries(entries, "63%").length, 1);
+  assert.strictEqual(PM.filterDiaryEntries(entries, "crosta").length, 1);
+  assert.strictEqual(PM.filterDiaryEntries(entries, "").length, 2);
+});

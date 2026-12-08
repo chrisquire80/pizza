@@ -8,7 +8,7 @@
   <title>Pizza · Napoletana Coach</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <script src="./assets/pizza-math.js?v=1.6.2"></script>
+  <script src="./assets/pizza-math.js?v=1.7.0"></script>
   <style>
     :root {
       --bg: #0b0807;
@@ -233,6 +233,14 @@
     .nutr-box { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 14px; padding: 8px 6px; text-align: center; }
     .nutr-box span { display: block; font-size: .68rem; color: var(--muted); }
     .nutr-box b { font-size: 1rem; }
+    .mt-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .mt-row:last-child { border-bottom: 0; }
+    .mt-time { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1rem; color: var(--accent-2); }
+    .search-box { width: 100%; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font-size: .9rem; margin-bottom: 10px; }
+    html[data-text-scale="lg"] { font-size: 112%; }
+    html[data-text-scale="xl"] { font-size: 124%; }
+    html[data-contrast="high"] .card { border: 2px solid var(--fg); }
+    html[data-contrast="high"] .muted { color: var(--fg); opacity: .9; }
   </style>
 </head>
 <body>
@@ -283,7 +291,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.6.2";
+    var APP_VER = "v1.7.0";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -321,6 +329,11 @@
       nutrTopping: "margherita",
       comparePresetId: "gf24",
       tempLog: { mixAmb: "", mixClose: "", ballAmb: "", ovenC: "" },
+      customPresets: [],
+      extraTimers: [],
+      diaryQuery: "",
+      textScale: "normal",
+      highContrast: false,
       presetId: "stg24",
       flour1Id: "caputo_pizzeria",
       rescueType: "water",
@@ -382,6 +395,8 @@
     function applyTheme() {
       var dark = state.theme === "dark" || (state.theme === "auto" && (!window.matchMedia || window.matchMedia("(prefers-color-scheme: dark)").matches));
       document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      document.documentElement.setAttribute("data-text-scale", state.textScale || "normal");
+      document.documentElement.setAttribute("data-contrast", state.highContrast ? "high" : "normal");
       var bg = dark ? "#0b0807" : "#faf6f0";
       var meta = document.getElementById("metaTheme");
       if (meta) meta.setAttribute("content", bg);
@@ -701,12 +716,18 @@
           '<tr><td>Ore totali</td><td>' + d.totalHours + 'h</td><td>' + dB.totalHours + 'h</td><td>' + fmtDelta(cmp.totalHours, 'h') + '</td></tr>' +
         '</tbody></table></article>';
 
+      var customPillsHtml = (Array.isArray(state.customPresets) && state.customPresets.length)
+        ? ('<div class="pills" style="margin-top:-2px">' + state.customPresets.map(function (cp) {
+            return '<button type="button" class="pill' + (state.presetId === cp.id ? ' is-on' : '') + '" data-action="load-custom-preset" data-id="' + esc(cp.id) + '">⭐ ' + esc(cp.name) + ' <span data-action="del-custom-preset" data-id="' + esc(cp.id) + '" style="margin-left:4px;opacity:.7">×</span></button>';
+          }).join("") + '</div>')
+        : '';
       return '<div class="style-tabs">' +
           '<button type="button" class="' + (!isTeglia && !isPala ? 'is-on' : '') + '" data-action="style-mode" data-style="napoletana">🍕 Tonda</button>' +
           '<button type="button" class="' + (isTeglia ? 'is-on' : '') + '" data-action="style-mode" data-style="teglia">🟩 Teglia</button>' +
           '<button type="button" class="' + (isPala ? 'is-on' : '') + '" data-action="style-mode" data-style="pala">🥖 Pala</button>' +
         '</div>' +
         (!isTeglia && !isPala ? '<div class="pills">' + presetsHtml + '</div>' : '') +
+        customPillsHtml +
         '<article class="card sticky-doses">' +
           '<div class="row-between"><div><p class="eyebrow">DOSI IMPASTO · ' + d.totalWeight + ' G</p></div>' +
           '<div class="seg">' +
@@ -743,7 +764,8 @@
           warnList +
           '<div class="btn-row">' +
             '<button class="primary" type="button" data-action="go-timeline">Pianifica Timeline ⏱</button>' +
-            '<button class="secondary" type="button" data-action="quick-save-diary">Salva nel Diario 📖</button>' +
+            '<button class="secondary" type="button" data-action="save-custom-preset">⭐ Salva preset</button>' +
+            '<button class="secondary" type="button" data-action="quick-save-diary">Diario 📖</button>' +
           '</div>' +
         '</article>' +
         prefCard +
@@ -811,6 +833,15 @@
           '<div class="field"><label>Ambiente staglio (°C)</label><input type="text" inputmode="decimal" class="temp-inp" data-tkey="ballAmb" value="' + esc((state.tempLog && state.tempLog.ballAmb) || "") + '" placeholder="es. 22,0"></div>' +
           '<div class="field"><label>Platea forno (°C)</label><input type="text" inputmode="decimal" class="temp-inp" data-tkey="ovenC" value="' + esc((state.tempLog && state.tempLog.ovenC) || "") + '" placeholder="es. 440"></div>' +
         '</div></article>' +
+        '<article class="card"><h3>⏱ Timer multipli in parallelo</h3>' +
+        '<p class="muted">Avvia più timer con etichette distinte (impasto, staglio, appretto) contemporaneamente.</p>' +
+        '<div class="btn-row">' +
+          '<button class="secondary" type="button" data-action="add-multi-timer" data-sec="900" data-label="Impasto">🥣 Impasto 15m</button>' +
+          '<button class="secondary" type="button" data-action="add-multi-timer" data-sec="1200" data-label="Pieghe">🔄 Pieghe 20m</button>' +
+          '<button class="secondary" type="button" data-action="add-multi-timer" data-sec="600" data-label="Staglio">✂️ Staglio 10m</button>' +
+          '<button class="secondary" type="button" data-action="add-multi-timer" data-sec="3600" data-label="Appretto">⏳ Appretto 1h</button>' +
+        '</div>' +
+        '<div id="multiTimersBox">' + renderMultiTimersInner() + '</div></article>' +
         '<article class="card"><h3>Timer rapidi Forno &amp; Pieghe</h3>' +
         '<p class="muted">Funzionano sul blocco schermo, nell’Isola Dinamica e in modalità Solo Watch (Amazfit).</p>' +
         '<div class="btn-row">' +
@@ -872,6 +903,7 @@
         if (filt === "4+" && (it.rating || 0) < 4) continue;
         if (filt === "teglia" && it.style !== "teglia") continue;
         if (filt === "napoletana" && it.style === "teglia") continue;
+        if (state.diaryQuery && !PM.filterDiaryEntries([it], state.diaryQuery).length) continue;
         filtered.push({ item: it, idx: j });
       }
       var filterPills = [
@@ -915,7 +947,7 @@
         '<div class="btn-row"><button class="primary" type="button" data-action="diary-save">Salva pizzata</button></div>' +
         (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
         '</article>' +
-        (diary.length ? '<div class="pills">' + filterPills + '</div>' : '') +
+        (diary.length ? '<input type="search" id="diarySearchInput" class="search-box" value="' + esc(state.diaryQuery || "") + '" placeholder="🔍 Cerca per titolo, farina, idratazione o note…"><div class="pills">' + filterPills + '</div>' : '') +
         listHtml;
     }
 
@@ -938,7 +970,14 @@
           '<button type="button" class="' + (state.theme === "light" ? "is-on" : "") + '" data-action="theme" data-val="light">Chiaro</button>' +
         '</div>' +
         '<div class="row-between" style="margin-top:12px"><div><strong>Schermo sempre acceso</strong><p class="muted" style="margin:0">Utile mentre impasti o inforni.</p></div>' +
-        '<button class="secondary" type="button" data-action="toggle-keep-screen">' + (state.keepScreenOn ? "Attivo" : "Spento") + '</button></div></article>' +
+        '<button class="secondary" type="button" data-action="toggle-keep-screen">' + (state.keepScreenOn ? "Attivo" : "Spento") + '</button></div>' +
+        '<div class="row-between" style="margin-top:12px"><div><strong>Accessibilità testo</strong><p class="muted" style="margin:0">Dimensione caratteri e contrasto.</p></div>' +
+        '<div class="btn-row" style="margin:0">' +
+          '<button class="ghost" type="button" data-action="a11y-scale" data-val="normal">Norm</button>' +
+          '<button class="ghost" type="button" data-action="a11y-scale" data-val="lg">Grande</button>' +
+          '<button class="ghost" type="button" data-action="a11y-scale" data-val="xl">XL</button>' +
+          '<button class="secondary" type="button" data-action="a11y-contrast">' + (state.highContrast ? "Contrasto ON" : "Contrasto") + '</button>' +
+        '</div></div></article>' +
 
         '<article class="card"><h3>Notifiche, Solo Watch &amp; Isola Dinamica</h3>' +
         '<div class="row-between"><div><strong>Solo Watch / Silenzioso</strong><p class="muted" style="margin:0">Muta il telefono a fine timer e notifica solo su Amazfit.</p></div>' +
@@ -1285,6 +1324,60 @@
         }
         return;
       }
+      if (act === "save-custom-preset") {
+        var defName = (state.style === "teglia" ? "Teglia " : (state.style === "pala" ? "Pala " : "Impasto ")) + state.recipe.hydration + "%";
+        var cname = (typeof prompt === "function" ? prompt("Nome del preset personale:", defName) : defName) || "";
+        cname = cname.trim();
+        if (!cname) return;
+        if (!Array.isArray(state.customPresets)) state.customPresets = [];
+        var cid = "cp-" + Date.now();
+        state.customPresets.unshift({
+          id: cid, name: cname.slice(0, 28), style: state.style, flour1Id: state.flour1Id,
+          recipe: Object.assign({}, state.recipe)
+        });
+        state.customPresets = state.customPresets.slice(0, 12);
+        state.presetId = cid;
+        saveState(); haptic("click"); render();
+        showToast("⭐ Preset «" + cname + "» salvato!", "ok");
+        return;
+      }
+      if (act === "del-custom-preset") {
+        ev.stopPropagation();
+        var did = btn.getAttribute("data-id");
+        state.customPresets = (state.customPresets || []).filter(function (x) { return x.id !== did; });
+        saveState(); haptic("tick"); render();
+        return;
+      }
+      if (act === "load-custom-preset") {
+        var cid2 = btn.getAttribute("data-id");
+        var cp2 = (state.customPresets || []).find(function (x) { return x.id === cid2; });
+        if (cp2) {
+          state.presetId = cp2.id;
+          state.style = cp2.style || "napoletana";
+          if (cp2.flour1Id) state.flour1Id = cp2.flour1Id;
+          state.recipe = Object.assign({}, cp2.recipe);
+          saveState(); haptic("click"); render();
+          showToast("Caricato preset «" + cp2.name + "»", "ok");
+        }
+        return;
+      }
+      if (act === "add-multi-timer") {
+        var mSec = Math.max(10, Number(btn.getAttribute("data-sec")) || 600);
+        var mLbl = btn.getAttribute("data-label") || "Timer";
+        if (!Array.isArray(state.extraTimers)) state.extraTimers = [];
+        state.extraTimers.push({ id: "mt-" + Date.now() + "-" + Math.floor(Math.random() * 99), label: mLbl, endAt: Date.now() + mSec * 1000, done: false });
+        saveState(); haptic("click"); render();
+        showToast("⏱ Timer «" + mLbl + "» avviato!", "ok");
+        return;
+      }
+      if (act === "del-multi-timer") {
+        var mid = btn.getAttribute("data-id");
+        state.extraTimers = (state.extraTimers || []).filter(function (x) { return x.id !== mid; });
+        saveState(); render();
+        return;
+      }
+      if (act === "a11y-scale") { state.textScale = btn.getAttribute("data-val") || "normal"; saveState(); applyTheme(); render(); return; }
+      if (act === "a11y-contrast") { state.highContrast = !state.highContrast; saveState(); applyTheme(); render(); return; }
       if (act === "theme") { state.theme = btn.getAttribute("data-val"); saveState(); applyTheme(); render(); return; }
       if (act === "tg-save") {
         var nS = native(); if (!nS) return;
@@ -1407,7 +1500,53 @@
       }
     });
 
+    function renderMultiTimersInner() {
+      var list = Array.isArray(state.extraTimers) ? state.extraTimers : [];
+      if (!list.length) return '<p class="muted" style="margin:8px 0 0;font-size:.8rem">Nessun timer parallelo attivo.</p>';
+      var now = Date.now();
+      return list.map(function (t) {
+        var rem = Math.max(0, Math.ceil((t.endAt - now) / 1000));
+        var mm = String(Math.floor(rem / 60)).padStart(2, "0");
+        var ss = String(rem % 60).padStart(2, "0");
+        return '<div class="mt-row"><span><strong>' + esc(t.label) + '</strong>' + (rem === 0 ? ' · Finito!' : '') + '</span>' +
+          '<span class="mt-time">' + mm + ':' + ss + '</span>' +
+          '<button class="ghost" type="button" data-action="del-multi-timer" data-id="' + esc(t.id) + '" style="padding:4px 8px">×</button></div>';
+      }).join("");
+    }
+    setInterval(function () {
+      var list = Array.isArray(state.extraTimers) ? state.extraTimers : [];
+      if (!list.length) return;
+      var now = Date.now(), changed = false;
+      for (var i = 0; i < list.length; i++) {
+        if (!list[i].done && list[i].endAt <= now) {
+          list[i].done = true; changed = true;
+          haptic("heavy");
+          showToast("⏱ Timer «" + list[i].label + "» completato!", "ok");
+        }
+      }
+      if (changed) saveState();
+      var box = document.getElementById("multiTimersBox");
+      if (box) box.innerHTML = renderMultiTimersInner();
+    }, 1000);
+    document.addEventListener("input", function (ev) {
+      if (ev.target && ev.target.id === "diarySearchInput") {
+        state.diaryQuery = ev.target.value || "";
+        render();
+        var el = document.getElementById("diarySearchInput");
+        if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      }
+    });
+
     var PIZZA_CHANGELOG = [
+      {
+        version: "v1.7.0",
+        date: "Oggi",
+        items: [
+          "Archivio impasti riusciti (⭐ Salva preset): salva i tuoi impasti preferiti con un nome e richiamali con 1 tap.",
+          "Timer multipli in parallelo nella Timeline (impasto, pieghe, staglio, appretto insieme).",
+          "Ricerca rapida nel Diario e opzioni Accessibilità (testo Grande/XL + alto contrasto)."
+        ]
+      },
       {
         version: "v1.6.0",
         date: "Oggi",
