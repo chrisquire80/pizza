@@ -642,6 +642,16 @@
     };
   }
 
+  // Riscala un preset allo stesso totale (panetti x peso) dell'impasto attuale,
+  // cosi' il confronto A vs B mostra solo le differenze di ricetta, non di dosi.
+  function scalePresetToDough(preset, dough) {
+    var base = Object.assign({}, preset || {});
+    var d = dough || calculateDough({});
+    base.balls = d.balls;
+    base.ballWeight = d.ballWeight;
+    return calculateDough(base);
+  }
+
   function compareDoughs(doughA, doughB) {
     var a = doughA || calculateDough({});
     var b = doughB || calculateDough({});
@@ -933,6 +943,7 @@
     TOPPING_NUTRITION: TOPPING_NUTRITION,
     calculatePizzaNutrition: calculatePizzaNutrition,
     compareDoughs: compareDoughs,
+    scalePresetToDough: scalePresetToDough,
     getDoughWarnings: getDoughWarnings,
     calculateWaterTemp: calculateWaterTemp,
     buildTimeline: buildTimeline,

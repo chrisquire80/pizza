@@ -189,6 +189,14 @@ test("Pala weight, pizza nutrition (GF vs wheat + toppings), and dough A vs B co
   const nStg = PM.calculatePizzaNutrition(dStg, "caputo_pizzeria", "margherita");
   assert.ok(nStg.perPizza.protein > nGf.perPizza.protein);
 
+  // Il preset riscalato allo stesso totale non deve mostrare delta di dosi:
+  // stesso totale e stessa idratazione => farina e acqua quasi identiche.
+  const dCurrent = PM.calculateDough({ balls: 4, ballWeight: 263, hydration: 80, saltPct: 2.8, oilPct: 3, taHours: 8, tcHours: 16 });
+  const dScaled = PM.scalePresetToDough(PM.PRESETS.find(x => x.id === "gf24"), dCurrent);
+  assert.strictEqual(dScaled.totalWeight, dCurrent.totalWeight);
+  assert.ok(Math.abs(dScaled.flour - dCurrent.flour) <= 2, "flour delta " + (dScaled.flour - dCurrent.flour));
+  assert.ok(Math.abs(dScaled.water - dCurrent.water) <= 2, "water delta " + (dScaled.water - dCurrent.water));
+
   const cmp = PM.compareDoughs(dGf, dStg);
   assert.strictEqual(cmp.hydration, 17); // 80 - 63
   assert.strictEqual(cmp.totalHours, -4); // 20 - 24
