@@ -291,7 +291,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.7.2";
+    var APP_VER = "v1.7.3";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -445,7 +445,7 @@
         var bakeMs = Date.parse(state.bakeAt) || 0;
         var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
         if (bakeMs > Date.now()) {
-          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45);
+          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45, { flourId: state.flour1Id, bakeTempC: state.recipe.bakeTempC, bakeSec: state.recipe.bakeSec });
           var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
           if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
         }
@@ -475,7 +475,7 @@
         var bakeMs = Date.parse(state.bakeAt) || 0;
         var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
         if (bakeMs > Date.now()) {
-          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45);
+          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45, { flourId: state.flour1Id, bakeTempC: state.recipe.bakeTempC, bakeSec: state.recipe.bakeSec });
           var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
           if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
         }
@@ -501,7 +501,7 @@
         var bakeMs = Date.parse(state.bakeAt) || 0;
         var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
         if (bakeMs > Date.now()) {
-          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45);
+          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45, { flourId: state.flour1Id, bakeTempC: state.recipe.bakeTempC, bakeSec: state.recipe.bakeSec });
           var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
           if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
         }
@@ -813,7 +813,7 @@
     function paintTimelineTab() {
       var d = PM.calculateDough(state.recipe);
       var bakeMs = Date.parse(state.bakeAt) || (Date.now() + 24 * 3600 * 1000);
-      var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45);
+      var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45, { flourId: state.flour1Id, bakeTempC: state.recipe.bakeTempC, bakeSec: state.recipe.bakeSec });
       var rows = steps.map(function (st) {
         var done = !!state.doneSteps[st.id];
         return '<div class="timeline-item' + (done ? ' tl-done' : '') + '">' +
@@ -1064,7 +1064,7 @@
         var bakeMs = Date.parse(state.bakeAt) || 0;
         var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
         if (bakeMs > Date.now()) {
-          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45);
+          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45, { flourId: state.flour1Id, bakeTempC: state.recipe.bakeTempC, bakeSec: state.recipe.bakeSec });
           var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
           if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
         }
@@ -1221,7 +1221,7 @@
         var nA = native();
         var dA = PM.calculateDough(state.recipe);
         var bMs = Date.parse(state.bakeAt) || (Date.now() + 24 * 3600 * 1000);
-        var steps = PM.buildTimeline(dA, bMs, state.recipe.preheatMin || 45);
+        var steps = PM.buildTimeline(dA, bMs, state.recipe.preheatMin || 45, { flourId: state.flour1Id, bakeTempC: state.recipe.bakeTempC, bakeSec: state.recipe.bakeSec });
         if (nA && typeof nA.scheduleSteps === "function") {
           try {
             nA.scheduleSteps(JSON.stringify(steps));
@@ -1549,6 +1549,13 @@
     });
 
     var PIZZA_CHANGELOG = [
+      {
+        version: "v1.7.3",
+        date: "Oggi",
+        items: [
+          "Timeline adattata alla farina scelta: con farine senza glutine niente pieghe ne' incordatura, riposo di idratazione, panetti con mani unte e stesura su carta forno, con temperatura e tempo di cottura del preset."
+        ]
+      },
       {
         version: "v1.7.2",
         date: "Oggi",

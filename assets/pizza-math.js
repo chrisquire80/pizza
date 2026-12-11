@@ -276,7 +276,13 @@
   /**
    * Genera la timeline a ritroso dall'orario desiderato di infornata.
    */
-  function buildTimeline(dough, bakeAtMs, preheatMin) {
+  function buildTimeline(dough, bakeAtMs, preheatMin, opts) {
+    var o = opts || {};
+    var flour = (typeof FLOUR_CATALOG !== "undefined" && FLOUR_CATALOG)
+      ? FLOUR_CATALOG.find(function (x) { return x.id === o.flourId; }) : null;
+    var isGf = !!(flour && flour.glutenFree);
+    var bakeTempC = Math.round(clamp(o.bakeTempC != null ? o.bakeTempC : (isGf ? 430 : 450), 200, 550));
+    var bakeSec = Math.round(clamp(o.bakeSec != null ? o.bakeSec : (isGf ? 95 : 80), 30, 900));
     var d = dough || calculateDough({});
     var bakeMs = Number(bakeAtMs) || (Date.now() + 24 * 3600 * 1000);
     var preMin = Math.round(clamp(preheatMin != null ? preheatMin : 45, 15, 90));
@@ -297,15 +303,15 @@
     steps.push({
       id: "mix",
       atMs: startMs,
-      title: "Impasto in planetaria",
-      detail: d.flour + "g farina, " + d.water + "g acqua (" + d.hydration + "%), " + d.salt + "g sale, " + d.freshYeastG + "g LDB fresco (" + d.dryYeastG + "g secco)."
+      title: isGf ? "Mescola impasto senza glutine" : "Impasto in planetaria",
+      detail: d.flour + "g farina" + (flour ? " " + flour.name : "") + ", " + d.water + "g acqua (" + d.hydration + "%), " + d.salt + "g sale, " + d.freshYeastG + "g LDB fresco (" + d.dryYeastG + "g secco)" + (d.oil > 0 ? ", " + d.oil + "g olio EVO" : "") + "." + (isGf ? " Mescola con spatola o planetaria a bassa velocita' finche' omogeneo: niente incordatura, l'impasto resta morbido e appiccicoso." : "")
     });
 
     steps.push({
       id: "folds",
       atMs: startMs + 20 * 60 * 1000,
-      title: "Pieghe di rinforzo",
-      detail: "2–3 giri di pieghe ogni 20 min fino a panetto liscio e asciutto.",
+      title: isGf ? "Riposo di idratazione" : "Pieghe di rinforzo",
+      detail: isGf ? "Copri e lascia riposare 20 min: le farine senza glutine assorbono l'acqua lentamente. Niente pieghe, al massimo una spatolata per compattare." : "2–3 giri di pieghe ogni 20 min fino a panetto liscio e asciutto.",
       timerSec: 1200
     });
 
@@ -315,22 +321,22 @@
         id: "fridge",
         atMs: toFridgeMs,
         title: "Riposo in frigo (4 °C)",
-        detail: "Metti la massa in contenitore chiuso ermeticamente per " + d.tcHours + " ore."
+        detail: "Metti la massa in contenitore chiuso ermeticamente per " + d.tcHours + " ore." + (isGf ? " Ungi leggermente il contenitore: l'impasto senza glutine tende ad attaccarsi." : "")
       });
       var apprettoH = Math.max(3, Math.min(6, d.taHours - 1));
       steps.push({
         id: "balling",
         atMs: bakeMs - apprettoH * 3600 * 1000,
-        title: "Estrai dal frigo & Staglio",
-        detail: "Forma " + d.balls + " panetti da " + d.ballWeight + "g e lascia in appretto a " + d.ambientC + " °C."
+        title: isGf ? "Estrai dal frigo & forma i panetti" : "Estrai dal frigo & Staglio",
+        detail: isGf ? "Con mani unte o infarinate con farina senza glutine forma " + d.balls + " panetti da " + d.ballWeight + "g senza schiacciare troppo, poi appretto coperto a " + d.ambientC + " °C." : "Forma " + d.balls + " panetti da " + d.ballWeight + "g e lascia in appretto a " + d.ambientC + " °C."
       });
     } else {
       var splitH = Math.max(2, Math.round(d.taHours * 0.5));
       steps.push({
         id: "balling",
         atMs: bakeMs - splitH * 3600 * 1000,
-        title: "Staglio panetti",
-        detail: "Forma " + d.balls + " panetti da " + d.ballWeight + "g in cassetta di lievitazione."
+        title: isGf ? "Forma i panetti" : "Staglio panetti",
+        detail: isGf ? "Con mani unte o infarinate con farina senza glutine forma " + d.balls + " panetti da " + d.ballWeight + "g e lasciali coperti in appretto." : "Forma " + d.balls + " panetti da " + d.ballWeight + "g in cassetta di lievitazione."
       });
     }
 
@@ -338,15 +344,15 @@
       id: "preheat",
       atMs: bakeMs - preMin * 60 * 1000,
       title: "Accendi forno alta temp",
-      detail: "Porta il forno a ~450 °C (" + preMin + " min prima) e prepara i condimenti a temperatura ambiente."
+      detail: "Porta il forno a ~" + bakeTempC + " °C (" + preMin + " min prima) e prepara i condimenti a temperatura ambiente."
     });
 
     steps.push({
       id: "bake",
       atMs: bakeMs,
       title: "Infornata!",
-      detail: "Stendi a mano, condisci e cuoci 60–90 secondi a ~450 °C.",
-      timerSec: 80
+      detail: isGf ? "Stendi su carta forno o piano infarinato con farina senza glutine, condisci senza sovraccaricare e cuoci circa " + bakeSec + " secondi a ~" + bakeTempC + " °C finche' i bordi sono dorati." : "Stendi a mano, condisci e cuoci 60–90 secondi a ~" + bakeTempC + " °C.",
+      timerSec: bakeSec
     });
 
     return steps;

@@ -197,6 +197,13 @@ test("Pala weight, pizza nutrition (GF vs wheat + toppings), and dough A vs B co
   assert.ok(Math.abs(dScaled.flour - dCurrent.flour) <= 2, "flour delta " + (dScaled.flour - dCurrent.flour));
   assert.ok(Math.abs(dScaled.water - dCurrent.water) <= 2, "water delta " + (dScaled.water - dCurrent.water));
 
+  const tlGf = PM.buildTimeline(dGf, Date.now() + 20 * 3600 * 1000, 45, { flourId: "caputo_fioreglut", bakeTempC: 430, bakeSec: 95 });
+  assert.ok(!tlGf.some(x => /Pieghe/.test(x.title)), "GF timeline must not have folds");
+  assert.ok(tlGf.some(x => /idratazione/.test(x.title)), "GF timeline needs hydration rest");
+  assert.ok(tlGf.some(x => /carta forno/.test(x.detail)), "GF bake step mentions parchment");
+  const tlWheat = PM.buildTimeline(dStg, Date.now() + 24 * 3600 * 1000, 45, { flourId: "caputo_pizzeria" });
+  assert.ok(tlWheat.some(x => /Pieghe/.test(x.title)), "wheat timeline keeps folds");
+
   const cmp = PM.compareDoughs(dGf, dStg);
   assert.strictEqual(cmp.hydration, 17); // 80 - 63
   assert.strictEqual(cmp.totalHours, -4); // 20 - 24
