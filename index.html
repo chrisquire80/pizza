@@ -293,7 +293,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.7.6";
+    var APP_VER = "v1.7.7";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -385,6 +385,9 @@
           if (s.recipe) state.recipe = Object.assign({}, PM.PRESETS[0], s.recipe);
         }
       } catch (e) {}
+      // Il tab non sopravvive a un avvio o a Ricarica interfaccia: si riparte da Impasto.
+      // Un link ricetta può cambiarlo subito dopo. Widget e notifiche non indicano un tab.
+      state.tab = "dough";
       // Se la prima infornata salvata e' passata, spostala in avanti
       // mantenendo l'ora, cosi' la timeline non resta su date vecchie.
       var bakeMs = Date.parse(state.bakeAt);
@@ -402,7 +405,11 @@
       } catch (e) {}
     }
     function saveState() {
-      try { localStorage.setItem(KEY_STATE, JSON.stringify(state)); } catch (e) {}
+      try {
+        var snap = {};
+        for (var k in state) if (Object.prototype.hasOwnProperty.call(state, k) && k !== "tab") snap[k] = state[k];
+        localStorage.setItem(KEY_STATE, JSON.stringify(snap));
+      } catch (e) {}
       syncNativePrefs();
     }
     function saveDiary() {
@@ -1516,6 +1523,13 @@
     });
 
     var PIZZA_CHANGELOG = [
+      {
+        version: "v1.7.7",
+        date: "Oggi",
+        items: [
+          "All'apertura e dopo Ricarica interfaccia si torna su Impasto. Il link di una ricetta condivisa continua ad aprire quell'impasto."
+        ]
+      },
       {
         version: "v1.7.6",
         date: "Oggi",
