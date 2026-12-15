@@ -291,7 +291,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.7.4";
+    var APP_VER = "v1.7.5";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -356,7 +356,11 @@
     };
     var diary = [];
     var diaryDraft = { title: "", rating: 5, crust: 5, bake: 5, digest: 5, note: "", photo: "" };
-    var notice = { text: "", kind: "" };
+    var notice = { text: "", kind: "", scope: "" };
+    function noticeBanner(scope) {
+      if (!notice.text || (notice.scope || "") !== scope) return "";
+      return '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>';
+    }
     var toastTimer = 0;
     var weighed = {};
     function showToast(text, kind) {
@@ -502,8 +506,8 @@
       var r = {};
       try { r = typeof raw === "string" ? JSON.parse(raw) : (raw || {}); } catch (e) {}
       notice = r.ok
-        ? { text: r.action === "detect" ? ("Chat ID rilevato: " + r.chatId) : "Inviato su Telegram!", kind: "ok" }
-        : { text: r.error || "Errore Telegram.", kind: "err" };
+        ? { text: r.action === "detect" ? ("Chat ID rilevato: " + r.chatId) : "Inviato su Telegram!", kind: "ok", scope: "telegram" }
+        : { text: r.error || "Errore Telegram.", kind: "err", scope: "telegram" };
       showToast(notice.text, notice.kind);
       render();
     };
@@ -514,9 +518,9 @@
       if (updateManualCheck) {
         updateManualCheck = false;
         if (updateInfo && updateInfo.hasUpdate) {
-          notice = { text: "Nuova versione APK " + updateInfo.latest + " disponibile!", kind: "ok" };
+          notice = { text: "Nuova versione APK " + updateInfo.latest + " disponibile!", kind: "ok", scope: "update" };
         } else {
-          notice = { text: "Sei già all'ultima versione (APK " + ((native() && native().appVersion && native().appVersion()) || "1.0.0") + " · Web " + APP_VER + ").", kind: "ok" };
+          notice = { text: "Sei già all'ultima versione (APK " + ((native() && native().appVersion && native().appVersion()) || "1.0.0") + " · Web " + APP_VER + ").", kind: "ok", scope: "update" };
         }
       }
       if (state.tab === "settings") render();
@@ -782,7 +786,7 @@
           '<button class="primary" type="button" data-action="schedule-alarms">🔔 Attiva notifiche Android</button>' +
           '<button class="ghost" type="button" data-action="reset-steps">Azzera spunte</button>' +
         '</div>' +
-        (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
+        noticeBanner("") +
         '</article>' +
         '<article class="card"><h3>Tabella di marcia (' + d.totalHours + 'h totali)</h3>' + rows + '</article>' +
         '<article class="card"><h3>🌡️ Registro Temperature</h3>' +
@@ -840,7 +844,7 @@
           '<button class="secondary" type="button" data-action="shop-copy">Copia lista</button>' +
           '<button class="secondary" type="button" data-action="shop-telegram">Invia su Telegram</button>' +
         '</div>' +
-        (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
+        noticeBanner("") +
         '</article>';
     }
 
@@ -905,7 +909,7 @@
         '<div class="field"><label>Foto pizza (opzionale, entra nella Share Card PNG)</label><input type="file" id="diaryPhotoInput" accept="image/*"></div>' +
         (diaryDraft.photo ? '<img class="diary-photo" src="' + diaryDraft.photo + '" alt="Anteprima">' : '') +
         '<div class="btn-row"><button class="primary" type="button" data-action="diary-save">Salva pizzata</button></div>' +
-        (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
+        noticeBanner("") +
         '</article>' +
         (diary.length ? '<input type="search" id="diarySearchInput" class="search-box" value="' + esc(state.diaryQuery || "") + '" placeholder="🔍 Cerca per titolo, farina, idratazione o note…"><div class="pills">' + filterPills + '</div>' : '') +
         listHtml;
@@ -964,7 +968,7 @@
           (tg.configured ? '<button class="secondary" type="button" data-action="tg-test">Prova invio</button>' : '') +
           (tg.hasToken ? '<button class="ghost danger" type="button" data-action="tg-clear">Rimuovi</button>' : '') +
         '</div>' +
-        (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
+        noticeBanner("telegram") +
         '</article>' : '') +
 
         '<article class="card"><h3>Backup locale (zero Drive)</h3>' +
@@ -972,7 +976,9 @@
         '<div class="btn-row">' +
           '<button class="secondary" type="button" data-action="backup-export">Esporta Backup JSON</button>' +
           '<label class="secondary" style="display:inline-block;padding:11px 15px;border-radius:14px;border:1px solid var(--line);font-weight:800;font-size:.88rem;cursor:pointer">Importa JSON<input type="file" id="backupImport" accept="application/json" style="display:none"></label>' +
-        '</div></article>' +
+        '</div>' +
+        noticeBanner("backup") +
+        '</article>' +
 
         '<article class="card"><h3>Aggiornamento App</h3>' +
         '<p class="muted">' + (n ? ('Android: <strong>' + esc(appVer || "1.0.0") + '</strong> · ') : '') + 'Interfaccia web: <strong>' + APP_VER + '</strong></p>' +
@@ -981,7 +987,7 @@
           '<button class="secondary" type="button" data-action="show-changelog">✦ Novità ' + APP_VER + '</button>' +
           '<button class="ghost" type="button" data-action="reload-web">Ricarica interfaccia</button>' +
         '</div>' +
-        (notice.text ? '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>' : '') +
+        noticeBanner("update") +
         '</article>';
     }
 
@@ -1056,7 +1062,7 @@
       var tabBtn = ev.target.closest("[data-tab]");
       if (tabBtn) {
         state.tab = tabBtn.getAttribute("data-tab");
-        notice = { text: "", kind: "" };
+        notice = { text: "", kind: "", scope: "" };
         haptic("tick");
         saveState();
         render();
@@ -1353,7 +1359,7 @@
         var tok = ((document.getElementById("tgTok") || {}).value || "").trim();
         var chat = ((document.getElementById("tgChat") || {}).value || "").trim();
         var r = JSON.parse(nS.telegramDirectSave(tok, chat, true) || "{}");
-        notice = r.ok ? { text: "Credenziali salvate sul telefono.", kind: "ok" } : { text: r.error || "Errore", kind: "err" };
+        notice = r.ok ? { text: "Credenziali salvate sul telefono.", kind: "ok", scope: "telegram" } : { text: r.error || "Errore", kind: "err", scope: "telegram" };
         render(); return;
       }
       if (act === "tg-detect") {
@@ -1369,7 +1375,7 @@
       if (act === "tg-clear") {
         var nCl = native(); if (!nCl) return;
         nCl.telegramDirectClear();
-        notice = { text: "Credenziali rimosse.", kind: "ok" };
+        notice = { text: "Credenziali rimosse.", kind: "ok", scope: "telegram" };
         render(); return;
       }
       if (act === "backup-export") {
@@ -1385,7 +1391,7 @@
       }
       if (act === "check-update") {
         updateManualCheck = true;
-        notice = { text: "Controllo aggiornamenti…", kind: "ok" };
+        notice = { text: "Controllo aggiornamenti…", kind: "ok", scope: "update" };
         render();
         if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
           navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
@@ -1459,9 +1465,9 @@
             if (parsed.state) state = Object.assign(state, parsed.state);
             if (Array.isArray(parsed.diary)) diary = parsed.diary;
             saveState(); saveDiary(); applyTheme();
-            notice = { text: "Backup ripristinato con successo!", kind: "ok" };
+            notice = { text: "Backup ripristinato con successo!", kind: "ok", scope: "backup" };
           } catch (err) {
-            notice = { text: "File JSON non valido.", kind: "err" };
+            notice = { text: "File JSON non valido.", kind: "err", scope: "backup" };
           }
           render();
         };
@@ -1507,6 +1513,13 @@
     });
 
     var PIZZA_CHANGELOG = [
+      {
+        version: "v1.7.5",
+        date: "Oggi",
+        items: [
+          "Altro: il risultato del controllo aggiornamenti compare solo nella scheda Aggiornamento App. Salvataggio e rilevamento Chat ID restano nella scheda Telegram."
+        ]
+      },
       {
         version: "v1.7.4",
         date: "Oggi",
