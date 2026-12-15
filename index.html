@@ -51,6 +51,8 @@
     .eyebrow { margin: 0; font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 15px; margin-bottom: 12px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
     .card h2, .card h3 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 800; letter-spacing: -.01em; }
+    .settings-group-title { margin: 22px 2px 8px; font-size: .95rem; font-weight: 800; letter-spacing: -.01em; color: var(--fg); }
+    .settings-group-title:first-of-type { margin-top: 6px; }
     .card h4 { margin: 12px 0 6px; font-size: .9rem; font-weight: 700; color: var(--accent-2); }
     .muted { color: var(--muted); font-size: .86rem; line-height: 1.45; margin: 4px 0; }
     .tabular { font-variant-numeric: tabular-nums; }
@@ -291,7 +293,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.7.5";
+    var APP_VER = "v1.7.6";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -927,7 +929,18 @@
         try { tg = JSON.parse(n.telegramDirectStatus() || "{}"); } catch (e) {}
         try { appVer = n.appVersion() || ""; } catch (e) {}
       }
-      return '<article class="card"><h3>Tema &amp; Schermo</h3>' +
+      var updateCard = '<article class="card"><h3>Aggiornamento App</h3>' +
+        '<p class="muted">' + (n ? ('Android: <strong>' + esc(appVer || "1.0.0") + '</strong> · ') : '') + 'Interfaccia web: <strong>' + APP_VER + '</strong></p>' +
+        '<div class="btn-row">' +
+          (n ? '<button class="secondary" type="button" data-action="check-update">Controlla aggiornamenti</button>' : '') +
+          '<button class="secondary" type="button" data-action="show-changelog">✦ Novità ' + APP_VER + '</button>' +
+          '<button class="ghost" type="button" data-action="reload-web">Ricarica interfaccia</button>' +
+        '</div>' +
+        noticeBanner("update") +
+        '</article>';
+      return '<h3 class="settings-group-title">App</h3>' +
+        updateCard +
+        '<article class="card"><h3>Tema &amp; Schermo</h3>' +
         '<div class="seg">' +
           '<button type="button" class="' + (state.theme === "auto" ? "is-on" : "") + '" data-action="theme" data-val="auto">Auto</button>' +
           '<button type="button" class="' + (state.theme === "dark" ? "is-on" : "") + '" data-action="theme" data-val="dark">Scuro</button>' +
@@ -978,16 +991,6 @@
           '<label class="secondary" style="display:inline-block;padding:11px 15px;border-radius:14px;border:1px solid var(--line);font-weight:800;font-size:.88rem;cursor:pointer">Importa JSON<input type="file" id="backupImport" accept="application/json" style="display:none"></label>' +
         '</div>' +
         noticeBanner("backup") +
-        '</article>' +
-
-        '<article class="card"><h3>Aggiornamento App</h3>' +
-        '<p class="muted">' + (n ? ('Android: <strong>' + esc(appVer || "1.0.0") + '</strong> · ') : '') + 'Interfaccia web: <strong>' + APP_VER + '</strong></p>' +
-        '<div class="btn-row">' +
-          (n ? '<button class="secondary" type="button" data-action="check-update">Controlla aggiornamenti</button>' : '') +
-          '<button class="secondary" type="button" data-action="show-changelog">✦ Novità ' + APP_VER + '</button>' +
-          '<button class="ghost" type="button" data-action="reload-web">Ricarica interfaccia</button>' +
-        '</div>' +
-        noticeBanner("update") +
         '</article>';
     }
 
@@ -1513,6 +1516,13 @@
     });
 
     var PIZZA_CHANGELOG = [
+      {
+        version: "v1.7.6",
+        date: "Oggi",
+        items: [
+          "Altro: Aggiornamento App è la prima sezione, sotto il titolo App, come in Impostazioni."
+        ]
+      },
       {
         version: "v1.7.5",
         date: "Oggi",
