@@ -291,7 +291,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.7.3";
+    var APP_VER = "v1.7.4";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -435,23 +435,6 @@
       syncWidget();
     }
 
-    function syncWidget() {
-      var n = native();
-      if (!n || typeof n.updateWidget !== "function") return;
-      try {
-        var d = PM.calculateDough(state.recipe);
-        var styleLbl = state.style === "teglia" ? "Teglia" : (state.style === "pala" ? "Pala" : "Tonda");
-        var title = styleLbl + " · " + d.hydration + "% idro · " + d.balls + "×" + d.ballWeight + "g";
-        var bakeMs = Date.parse(state.bakeAt) || 0;
-        var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
-        if (bakeMs > Date.now()) {
-          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45, { flourId: state.flour1Id, bakeTempC: state.recipe.bakeTempC, bakeSec: state.recipe.bakeSec });
-          var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
-          if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
-        }
-        n.updateWidget(title, sub);
-      } catch (e) {}
-    }
     function adjustTimer(delta) {
       if (!timer.running) return;
       timer.endAt = Math.max(Date.now() + 2000, timer.endAt + delta * 1000);
@@ -465,23 +448,6 @@
       syncWidget();
     }
 
-    function syncWidget() {
-      var n = native();
-      if (!n || typeof n.updateWidget !== "function") return;
-      try {
-        var d = PM.calculateDough(state.recipe);
-        var styleLbl = state.style === "teglia" ? "Teglia" : (state.style === "pala" ? "Pala" : "Tonda");
-        var title = styleLbl + " · " + d.hydration + "% idro · " + d.balls + "×" + d.ballWeight + "g";
-        var bakeMs = Date.parse(state.bakeAt) || 0;
-        var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
-        if (bakeMs > Date.now()) {
-          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45, { flourId: state.flour1Id, bakeTempC: state.recipe.bakeTempC, bakeSec: state.recipe.bakeSec });
-          var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
-          if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
-        }
-        n.updateWidget(title, sub);
-      } catch (e) {}
-    }
     function stopTimer() {
       timer.running = false;
       var n = native();
@@ -491,23 +457,6 @@
       syncWidget();
     }
 
-    function syncWidget() {
-      var n = native();
-      if (!n || typeof n.updateWidget !== "function") return;
-      try {
-        var d = PM.calculateDough(state.recipe);
-        var styleLbl = state.style === "teglia" ? "Teglia" : (state.style === "pala" ? "Pala" : "Tonda");
-        var title = styleLbl + " · " + d.hydration + "% idro · " + d.balls + "×" + d.ballWeight + "g";
-        var bakeMs = Date.parse(state.bakeAt) || 0;
-        var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
-        if (bakeMs > Date.now()) {
-          var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45, { flourId: state.flour1Id, bakeTempC: state.recipe.bakeTempC, bakeSec: state.recipe.bakeSec });
-          var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
-          if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
-        }
-        n.updateWidget(title, sub);
-      } catch (e) {}
-    }
     function paintTimerBar() {
       var bar = document.getElementById("timerBar");
       if (!bar) return;
@@ -1056,19 +1005,28 @@
 
     function syncWidget() {
       var n = native();
-      if (!n || typeof n.updateWidget !== "function") return;
+      if (!n || (typeof n.updateWidget !== "function" && typeof n.updateWidgetPlan !== "function")) return;
       try {
         var d = PM.calculateDough(state.recipe);
         var styleLbl = state.style === "teglia" ? "Teglia" : (state.style === "pala" ? "Pala" : "Tonda");
         var title = styleLbl + " · " + d.hydration + "% idro · " + d.balls + "×" + d.ballWeight + "g";
         var bakeMs = Date.parse(state.bakeAt) || 0;
         var sub = d.flour + "g farina · " + d.water + "g acqua · " + d.totalHours + "h";
-        if (bakeMs > Date.now()) {
+        var pending = [];
+        if (bakeMs) {
           var steps = PM.buildTimeline(d, bakeMs, state.recipe.preheatMin || 45, { flourId: state.flour1Id, bakeTempC: state.recipe.bakeTempC, bakeSec: state.recipe.bakeSec });
-          var nextSt = steps.find(function (s) { return s.atMs > Date.now() && !state.doneSteps[s.id]; });
+          var done = state.doneSteps || {};
+          var nextSt = null;
+          for (var i = 0; i < steps.length; i++) {
+            if (done[steps[i].id]) continue;
+            var step = { atMs: Math.round(steps[i].atMs), title: steps[i].title || "" };
+            pending.push(step);
+            if (step.atMs > Date.now() && (!nextSt || step.atMs < nextSt.atMs)) nextSt = step;
+          }
           if (nextSt) sub = "Prossimo: " + nextSt.title + " (" + fmtTime(nextSt.atMs) + ")";
         }
-        n.updateWidget(title, sub);
+        if (typeof n.updateWidgetPlan === "function") n.updateWidgetPlan(title, sub, JSON.stringify(pending));
+        else n.updateWidget(title, sub);
       } catch (e) {}
     }
 
@@ -1549,6 +1507,13 @@
     });
 
     var PIZZA_CHANGELOG = [
+      {
+        version: "v1.7.4",
+        date: "Oggi",
+        items: [
+          "Il widget in home non resta più su un passo già passato: allo scadere dell'orario passa al passo successivo e, a piano finito, mostra «Nessun piano attivo»."
+        ]
+      },
       {
         version: "v1.7.3",
         date: "Oggi",

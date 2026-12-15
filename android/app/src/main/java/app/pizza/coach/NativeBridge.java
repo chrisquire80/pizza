@@ -58,6 +58,9 @@ final class NativeBridge {
     @JavascriptInterface public void installUpdate(String url) { UpdateChecker.downloadAndInstall(app, url); }
     @JavascriptInterface public void hardReload() { activity.hardReload(); }
     @JavascriptInterface public void updateWidget(String title, String subtitle) { PizzaWidgetProvider.saveAndRefresh(app, title, subtitle); }
+    @JavascriptInterface public void updateWidgetPlan(String title, String subtitle, String stepsJson) {
+        PizzaWidgetProvider.savePlan(app, title, subtitle, stepsJson);
+    }
     @JavascriptInterface public String fridayReminderStatus() { return FridayReminderScheduler.statusJson(app); }
     @JavascriptInterface public String setFridayReminder(boolean enabled, int hour, int minute) {
         if (enabled) activity.ensureNotificationPermission();
