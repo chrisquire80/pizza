@@ -1,0 +1,134 @@
+name: Pizza Kotlin Signed Release
+on:
+  push:
+    branches: [release/kotlin-1.7.9]
+permissions:
+  contents: read
+concurrency:
+  group: pizza-kotlin-1.7.9
+  cancel-in-progress: false
+
+env:
+  KOTLIN_SHA: 8b043f405ac845df9ccd3842b0cf263b46c59d48
+  EXPECTED_VERSION: '1.7.9'
+  EXPECTED_CODE: '7'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned Kotlin source
+        uses: actions/checkout@v4
+        with:
+          repository: chrisquire80/pizza-kotlin
+          ref: 8b043f405ac845df9ccd3842b0cf263b46c59d48
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        run: |
+          set -euo pipefail
+          SDK="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+          unzip -q /tmp/cmdtools.zip -d "$SDK/cmdline-tools"
+          mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+          set +o pipefail
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses >/dev/null || true
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-36" "build-tools;35.0.0"
+          set -o pipefail
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK" > local.properties
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Kotlin and Android unit tests
+        run: chmod +x gradlew && ./gradlew :engine:test :app:testDebugUnitTest --no-daemon
+
+      - name: Configure original Pizza signing
+        env:
+          KEYSTORE_B64: ${{ secrets.PIZZA_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.PIZZA_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PIZZA_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.PIZZA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "$KEYSTORE_B64" ] || missing="$missing PIZZA_KEYSTORE_BASE64"
+          [ -n "$STORE_PASS" ] || missing="$missing PIZZA_STORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing PIZZA_KEY_ALIAS"
+          [ -n "$KEY_PASS" ] || missing="$missing PIZZA_KEY_PASSWORD"
+          if [ -n "$missing" ]; then echo "::error::Original Pizza signing secrets missing:$missing"; exit 1; fi
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/pizza-release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/pizza-release.jks" "$STORE_PASS" "$KEY_ALIAS" "$KEY_PASS" \
+            > "$RUNNER_TEMP/signing.properties"
+          echo "PIZZA_SIGNING_PROPS=$RUNNER_TEMP/signing.properties" >> "$GITHUB_ENV"
+
+      - name: Build signed APK
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/pizza-release.jks" "$RUNNER_TEMP/signing.properties"
+
+      - name: Verify APK id, version and original signing certificate
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse HEAD)" = "$KOTLIN_SHA" ]
+          APK=$(find app/build/outputs/apk/release -name "*.apk" ! -name "*unsigned*" | head -n 1)
+          [ -n "$APK" ] || { echo "::error::No signed APK"; exit 1; }
+          SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          PACKAGE=$("$AAPT" dump badging "$APK" | sed -n '/^package: /p')
+          echo "$PACKAGE"
+          [[ "$PACKAGE" == *"name='app.pizza.coach'"* && "$PACKAGE" == *"versionCode='$EXPECTED_CODE'"* && "$PACKAGE" == *"versionName='$EXPECTED_VERSION'"* ]]
+          curl -fsSL https://github.com/chrisquire80/pizza/releases/download/android-v1.0.3/pizza-1.0.3.apk -o "$RUNNER_TEMP/original-pizza.apk"
+          OLD=$("$SIGNER" verify --print-certs "$RUNNER_TEMP/original-pizza.apk" | sed -n 's/.*certificate SHA-256 digest: //p')
+          NEW=$("$SIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p')
+          [ -n "$OLD" ] && [ -n "$NEW" ] && [ "$OLD" = "$NEW" ] || { echo "::error::APK certificate differs from original Pizza 1.0.3."; exit 1; }
+          echo "Certificate matches Pizza 1.0.3: $NEW"
+          mkdir -p dist
+          cp "$APK" "dist/pizza-$EXPECTED_VERSION.apk"
+          (cd dist && sha256sum "pizza-$EXPECTED_VERSION.apk" > "pizza-$EXPECTED_VERSION.apk.sha256")
+          cat "dist/pizza-$EXPECTED_VERSION.apk.sha256"
+
+      - name: Upload verified release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: pizza-kotlin-signed
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pizza-kotlin-signed
+          path: dist
+      - name: Publish native APK on original update channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c "pizza-$EXPECTED_VERSION.apk.sha256")
+          TAG="android-v$EXPECTED_VERSION"
+          if gh release view "$TAG" --repo chrisquire80/pizza >/dev/null 2>&1; then
+            echo "::error::Release already exists; refusing to overwrite it."
+            exit 1
+          fi
+          gh release create "$TAG" "dist/pizza-$EXPECTED_VERSION.apk" "dist/pizza-$EXPECTED_VERSION.apk.sha256" \
+            --repo chrisquire80/pizza --target "$GITHUB_SHA" --latest \
+            --title "Pizza Android $EXPECTED_VERSION (Kotlin)" \
+            --notes "App nativa Kotlin: aggiornamento sul canale originale Pizza. Sorgente: https://github.com/chrisquire80/pizza-kotlin/commit/$KOTLIN_SHA. Test superati; identificativo, versione e certificato verificati contro Pizza 1.0.3. Prima della migrazione, esportare un backup JSON del diario e degli impasti."
