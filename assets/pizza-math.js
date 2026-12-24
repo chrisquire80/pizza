@@ -814,28 +814,46 @@
   function encodeRecipeParams(st) {
     var s = st || {};
     var r = s.recipe || {};
+    var style = s.style === "teglia" || s.style === "pala" ? s.style : "napoletana";
+    var custom = !s.flour1Id || !FLOUR_CATALOG.some(function (x) { return x.id === s.flour1Id; });
+    var f2Name = r.flour2Name || "Tipo 1";
+    var f2W = r.flour2W != null ? r.flour2W : 260;
+    var extended = style === "pala" || custom || f2Name !== "Tipo 1" || f2W !== 260 || (r.flour1Pct != null && r.flour1Pct < 100);
+    var effective = calculateDough(r);
+    var weight = style === "pala" ? calculatePalaWeight(s.palaL || 35, s.palaW || 22, s.palaDensity || 0.55) :
+      (style === "teglia" ? calculateTegliaWeight(s.tegliaW || 40, s.tegliaD || 30, s.tegliaDensity || 0.65) : effective.ballWeight);
     var params = [
-      "r=1",
-      "st=" + encodeURIComponent(s.style === "teglia" ? "teglia" : "napoletana"),
-      "b=" + encodeURIComponent(r.balls != null ? r.balls : 4),
-      "bw=" + encodeURIComponent(r.ballWeight != null ? r.ballWeight : 265),
-      "h=" + encodeURIComponent(r.hydration != null ? r.hydration : 65),
-      "sa=" + encodeURIComponent(r.saltPct != null ? r.saltPct : 2.8),
-      "o=" + encodeURIComponent(r.oilPct != null ? r.oilPct : 0),
-      "ta=" + encodeURIComponent(r.taHours != null ? r.taHours : 6),
-      "tc=" + encodeURIComponent(r.tcHours != null ? r.tcHours : 18),
-      "ac=" + encodeURIComponent(r.ambientC != null ? r.ambientC : 21),
-      "pt=" + encodeURIComponent(r.prefType || "direct"),
-      "pp=" + encodeURIComponent(r.prefPct || 0),
-      "fl=" + encodeURIComponent(s.flour1Id || "custom"),
-      "fp=" + encodeURIComponent(r.flour1Pct != null ? r.flour1Pct : 100),
-      "fw=" + encodeURIComponent(r.flour1W != null ? r.flour1W : 280),
-      "ym=" + encodeURIComponent(s.yeastMode || "lbf")
+      "r=" + (extended ? "2" : "1"),
+      "st=" + encodeURIComponent(style),
+      "b=" + encodeURIComponent(effective.balls),
+      "bw=" + encodeURIComponent(weight),
+      "h=" + encodeURIComponent(effective.hydration),
+      "sa=" + encodeURIComponent(effective.saltPct),
+      "o=" + encodeURIComponent(effective.oilPct),
+      "ta=" + encodeURIComponent(effective.taHours),
+      "tc=" + encodeURIComponent(effective.tcHours),
+      "ac=" + encodeURIComponent(effective.ambientC),
+      "pt=" + encodeURIComponent(effective.preferment ? effective.preferment.type : "direct"),
+      "pp=" + encodeURIComponent(effective.preferment ? effective.preferment.pct : 0),
+      "fl=" + encodeURIComponent(custom ? "custom" : s.flour1Id),
+      "fp=" + encodeURIComponent(effective.blend.f1Pct),
+      "fw=" + encodeURIComponent(effective.blend.f1W),
+      "ym=" + encodeURIComponent(["lbf", "lsa", "lsi"].indexOf(s.yeastMode) >= 0 ? s.yeastMode : "lbf")
     ];
-    if (s.style === "teglia") {
+    if (custom) params.push("fn=" + encodeURIComponent(r.flour1Name || "Tipo 00"));
+    if (extended) {
+      params.push("f2n=" + encodeURIComponent(f2Name));
+      params.push("f2w=" + encodeURIComponent(effective.blend.f2W));
+    }
+    if (style === "teglia") {
       params.push("tw=" + encodeURIComponent(s.tegliaW || 40));
       params.push("td=" + encodeURIComponent(s.tegliaD || 30));
       params.push("tn=" + encodeURIComponent(s.tegliaDensity || 0.65));
+    }
+    if (style === "pala") {
+      params.push("pl=" + encodeURIComponent(s.palaL || 35));
+      params.push("pw=" + encodeURIComponent(s.palaW || 22));
+      params.push("pn=" + encodeURIComponent(s.palaDensity || 0.55));
     }
     return "?" + params.join("&");
   }
@@ -843,26 +861,55 @@
   function decodeRecipeParams(searchStr) {
     var q = String(searchStr || "").replace(/^\?/, "");
     if (!q) return { found: false, patch: null };
-    var map = {};
+    var map = Object.create(null);
     var parts = q.split("&");
-    for (var i = 0; i < parts.length; i++) {
-      var kv = parts[i].split("=");
-      if (kv.length >= 2) map[decodeURIComponent(kv[0])] = decodeURIComponent(kv.slice(1).join("="));
-    }
-    if (map.r !== "1") return { found: false, patch: null };
+    try {
+      for (var i = 0; i < parts.length; i++) {
+        var kv = parts[i].split("=");
+        if (kv.length < 2) continue;
+        var k = decodeURIComponent(kv[0].replace(/\+/g, " "));
+        if (Object.prototype.hasOwnProperty.call(map, k)) return { found: false, patch: null };
+        map[k] = decodeURIComponent(kv.slice(1).join("=").replace(/\+/g, " "));
+      }
+    } catch (e) { return { found: false, patch: null }; }
+    var extended = map.r === "2";
+    if (!extended && map.r !== "1") return { found: false, patch: null };
+    if (!extended && map.st === "pala") return { found: false, patch: null };
     var num = function (k, fallback) {
-      var v = Number(map[k]);
+      var v = map[k] == null || !map[k].trim() ? NaN : Number(map[k]);
       return isFinite(v) ? v : fallback;
     };
-    var style = map.st === "teglia" ? "teglia" : "napoletana";
+    var style = map.st === "teglia" || map.st === "pala" ? map.st : "napoletana";
     var flourId = map.fl || "custom";
     var flObj = FLOUR_CATALOG.find(function (x) { return x.id === flourId; });
+    var validName = function (k) {
+      var name = (map[k] || "").trim();
+      return name && name.length <= 121 && !/[\x00-\x1f\x7f-\x9f]/.test(name) ? name : null;
+    };
+    var exactNumber = function (k, min, max, decimals) {
+      if (!/^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(map[k] || "")) return false;
+      var v = num(k, NaN), factor = decimals === 2 ? 100 : (decimals === 1 ? 10 : 1);
+      return isFinite(v) && v >= min && v <= max && (decimals === -1 || Math.abs(v * factor - Math.round(v * factor)) < 0.000001);
+    };
+    if (extended && (["napoletana", "teglia", "pala"].indexOf(map.st) < 0 ||
+        (!flObj && (map.fl !== "custom" || !validName("fn"))) || !validName("f2n") ||
+        !exactNumber("b", 1, 30) || !exactNumber("bw", 1, style === "napoletana" ? 1500 : 4000) ||
+        (style === "napoletana" && num("bw", 0) < 160) || !exactNumber("h", 50, 95, -1) ||
+        !exactNumber("sa", 1.5, 4, -1) || !exactNumber("o", 0, 8, -1) || !exactNumber("ta", 1, 48, -1) ||
+        !exactNumber("tc", 0, 96, -1) || !exactNumber("ac", 14, 34, 1) ||
+        ["direct", "biga", "poolish"].indexOf(map.pt) < 0 || !exactNumber("pp", map.pt === "direct" ? 0 : 20, map.pt === "direct" ? 0 : 100, -1) ||
+        ["lbf", "lsa", "lsi"].indexOf(map.ym) < 0 || !exactNumber("fw", 160, 420) ||
+        !exactNumber("f2w", 160, 420) || !exactNumber("fp", 10, 100))) return { found: false, patch: null };
+    if (style === "pala" && (!exactNumber("pl", 22, 60) || !exactNumber("pw", 15, 38) ||
+        !exactNumber("pn", 0.4, 0.8, 2))) return { found: false, patch: null };
+    if (extended && style === "teglia" && (!exactNumber("tw", 18, 60) || !exactNumber("td", 18, 60) ||
+        !exactNumber("tn", 0.45, 0.9, 2))) return { found: false, patch: null };
     var recipe = {
       balls: Math.round(clamp(num("b", 4), 1, 30)),
       ballWeight: Math.round(clamp(num("bw", 265), 160, 1500)),
       hydration: clamp(num("h", 65), 50, 95),
-      saltPct: round1(clamp(num("sa", 2.8), 1.5, 4.0)),
-      oilPct: round1(clamp(num("o", 0), 0, 8)),
+      saltPct: extended ? num("sa", 2.8) : round1(clamp(num("sa", 2.8), 1.5, 4.0)),
+      oilPct: extended ? num("o", 0) : round1(clamp(num("o", 0), 0, 8)),
       taHours: clamp(num("ta", 6), 1, 48),
       tcHours: clamp(num("tc", 18), 0, 96),
       ambientC: round1(clamp(num("ac", 21), 14, 34)),
@@ -870,7 +917,9 @@
       prefPct: clamp(num("pp", 0), 0, 100),
       flour1Pct: Math.round(clamp(num("fp", 100), 10, 100)),
       flour1W: Math.round(clamp(num("fw", flObj ? flObj.w : 280), 160, 420)),
-      flour1Name: flObj ? flObj.name : "Tipo 00"
+      flour1Name: flObj ? flObj.name : (validName("fn") || "Tipo 00"),
+      flour2Name: validName("f2n") || "Tipo 1",
+      flour2W: Math.round(clamp(num("f2w", 260), 160, 420))
     };
     var patch = {
       style: style,
@@ -884,7 +933,16 @@
       patch.tegliaDensity = round2(clamp(num("tn", 0.65), 0.45, 0.9));
       patch.recipe.ballWeight = calculateTegliaWeight(patch.tegliaW, patch.tegliaD, patch.tegliaDensity);
     }
-    return { found: true, patch: patch };
+    if (style === "pala") {
+      patch.palaL = Number(map.pl);
+      patch.palaW = Number(map.pw);
+      patch.palaDensity = Number(map.pn);
+      patch.recipe.ballWeight = calculatePalaWeight(patch.palaL, patch.palaW, patch.palaDensity);
+    }
+    if (extended && num("bw", -1) !== patch.recipe.ballWeight) return { found: false, patch: null };
+    var legacyDefaults = !extended && ((!flObj && !validName("fn")) ||
+      (recipe.flour1Pct < 100 && (!validName("f2n") || !exactNumber("f2w", 160, 420))));
+    return { found: true, patch: patch, legacyDefaults: legacyDefaults };
   }
 
   function filterDiaryEntries(entries, query) {

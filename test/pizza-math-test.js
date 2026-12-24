@@ -230,3 +230,49 @@ test("Diary global search filters entries by title, flour, hydration, or notes",
   assert.strictEqual(PM.filterDiaryEntries(entries, "crosta").length, 1);
   assert.strictEqual(PM.filterDiaryEntries(entries, "").length, 2);
 });
+
+test("Android custom blend snapshot overrides stale recipient flour fields", () => {
+  const legacy = PM.decodeRecipeParams("?r=1&st=napoletana&fl=custom&fp=70&fw=300&fn=Farina%20A&f2n=Farina%20B&f2w=350");
+  const prior = {flour1Name:"Vecchia",flour1W:220,flour2Name:"Vecchia 2",flour2W:220};
+  const applied = Object.assign({}, prior, legacy.patch.recipe);
+  assert.deepStrictEqual([applied.flour1Name,applied.flour1W,applied.flour2Name,applied.flour2W],["Farina A",300,"Farina B",350]);
+  const old = PM.decodeRecipeParams("?r=1&fl=custom&fp=70&fw=300");
+  assert.strictEqual(old.patch.recipe.flour2W,260);
+  assert.strictEqual(old.patch.recipe.flour2Name,"Tipo 1");
+  assert.strictEqual(old.legacyDefaults,true);
+});
+test("Pala v2 links preserve shape and blend, reject missing geometry", () => {
+  const q = "?r=2&st=pala&b=2&bw=795&h=78&sa=2.8&o=2&ta=8&tc=16&ac=21&pt=direct&pp=0&fl=custom&fp=70&fw=300&ym=lbf&fn=Farina%20A&f2n=Farina%20B&f2w=350&pl=42&pw=30&pn=0.63";
+  const d = PM.decodeRecipeParams(q);
+  assert.strictEqual(d.found,true);
+  assert.strictEqual(d.patch.style,"pala");
+  assert.deepStrictEqual([d.patch.palaL,d.patch.palaW,d.patch.palaDensity,d.patch.recipe.ballWeight],[42,30,.63,795]);
+  assert.deepStrictEqual([d.patch.recipe.flour1Name,d.patch.recipe.flour2Name,d.patch.recipe.flour2W],["Farina A","Farina B",350]);
+  assert.strictEqual(PM.encodeRecipeParams(d.patch),q);
+  assert.strictEqual(d.legacyDefaults,false);
+  assert.strictEqual(PM.decodeRecipeParams(q.replace("r=2","r=1")).found,false);
+  assert.strictEqual(PM.decodeRecipeParams(q.replace("&pn=0.63","")).found,false);
+  assert.strictEqual(PM.decodeRecipeParams(q.replace("f2w=350","f2w=bad")).found,false);
+});
+
+test("A blend with default second flour still requires v2", () => {
+  const q = PM.encodeRecipeParams({style:"napoletana",flour1Id:"caputo_pizzeria",recipe:{flour1Pct:75,flour1W:280}});
+  assert.ok(q.startsWith("?r=2&"));
+  const actual = PM.decodeRecipeParams(q);
+  assert.strictEqual(actual.found,true);
+  assert.strictEqual(actual.patch.recipe.flour2Name,"Tipo 1");
+  assert.strictEqual(actual.patch.recipe.flour2W,260);
+});
+
+test("v2 rejects truncated and invalid core recipe fields", () => {
+  const q = PM.encodeRecipeParams({style:"pala",palaL:42,palaW:30,palaDensity:.63,flour1Id:"custom",recipe:{flour1Name:"Farina A"}});
+  assert.ok(PM.decodeRecipeParams(q).found);
+  for (const pair of q.slice(1).split("&")) {
+    const key = pair.split("=")[0];
+    if (key === "r") continue;
+    const truncated = "?" + q.slice(1).split("&").filter(x=>!x.startsWith(key+"=")).join("&");
+    assert.strictEqual(PM.decodeRecipeParams(truncated).found,false,"missing "+key);
+  }
+  assert.strictEqual(PM.decodeRecipeParams(q.replace("h=65","h=not-a-number")).found,false);
+  assert.strictEqual(PM.decodeRecipeParams(q.replace("bw=795","bw=999")).found,false);
+});
