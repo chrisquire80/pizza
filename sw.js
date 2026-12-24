@@ -1,10 +1,10 @@
-/* Pizza service worker v1.7.7 */
-const APP_VERSION = 'v1.7.7';
-const CACHE = 'pizza-shell-v1.7.7';
+/* Pizza service worker v1.7.8 */
+const APP_VERSION = 'v1.7.8';
+const CACHE = 'pizza-shell-v1.7.8';
 const SHELL = [
   './',
   './index.html',
-  './assets/pizza-math.js',
+  './assets/pizza-math.js?v=1.7.8',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'

@@ -8,7 +8,7 @@
   <title>Pizza · Napoletana Coach</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <script src="./assets/pizza-math.js?v=1.7.0"></script>
+  <script src="./assets/pizza-math.js?v=1.7.8"></script>
   <style>
     :root {
       --bg: #0b0807;
@@ -293,7 +293,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.7.7";
+    var APP_VER = "v1.7.8";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -405,12 +405,15 @@
       } catch (e) {}
     }
     function saveState() {
+      var saved = false;
       try {
         var snap = {};
         for (var k in state) if (Object.prototype.hasOwnProperty.call(state, k) && k !== "tab") snap[k] = state[k];
         localStorage.setItem(KEY_STATE, JSON.stringify(snap));
+        saved = true;
       } catch (e) {}
       syncNativePrefs();
+      return saved;
     }
     function saveDiary() {
       try { localStorage.setItem(KEY_DIARY, JSON.stringify(diary)); } catch (e) {}
@@ -1136,14 +1139,28 @@
       }
       if (act === "share-recipe-link") {
         var baseUrl = (location.origin && location.origin !== "null" ? (location.origin + location.pathname) : "https://chrisquire80.github.io/pizza/");
-        var fullUrl = baseUrl + PM.encodeRecipeParams(state);
-        var shareText = "Ricetta Pizza (" + (state.style === "teglia" ? "Teglia" : "Napoletana") + " · " + state.recipe.hydration + "% idro): " + fullUrl;
+        var params = PM.encodeRecipeParams(state);
+        var fullUrl = baseUrl + params;
+        var styleLabel = state.style === "pala" ? "Pala" : (state.style === "teglia" ? "Teglia" : "Napoletana");
+        var compatibility = params.indexOf("?r=2&") === 0 ? " (richiede Pizza Android 1.7.19 o Web 1.7.8)" : "";
+        var summary = "", d = PM.calculateDough(state.recipe);
+        if (compatibility) {
+          var geometry = state.style === "pala" ? " · " + state.palaL + "×" + state.palaW + " cm · " + fmtNum(state.palaDensity) + " g/cm²" :
+            (state.style === "teglia" ? " · " + state.tegliaW + "×" + state.tegliaD + " cm · " + fmtNum(state.tegliaDensity) + " g/cm²" : "");
+          var blend = d.blend.f1Name + " W" + d.blend.f1W + " " + d.blend.f1Pct + "%" +
+            (d.blend.f2Pct > 0 ? " + " + d.blend.f2Name + " W" + d.blend.f2W + " " + d.blend.f2Pct + "%" : "");
+          summary = "\nSe non puoi aprire il link, usa questi parametri: " + d.balls + "×" + d.ballWeight + " g" + geometry + "; " + blend +
+            "; idratazione " + fmtNum(d.hydration) + "%, sale " + fmtNum(d.saltPct) + "%, olio " + fmtNum(d.oilPct) + "%" +
+            "; TA " + fmtNum(d.taHours) + "h, TC " + fmtNum(d.tcHours) + "h, " + fmtNum(d.ambientC) + " °C; " +
+            (d.preferment ? d.preferment.type : "direct") + " " + fmtNum(d.preferment ? d.preferment.pct : 0) + "%, lievito " + String(state.yeastMode).toUpperCase() + ".";
+        }
+        var shareText = "Ricetta Pizza (" + styleLabel + " · " + d.hydration + "% idro)" + compatibility + ": " + fullUrl + summary;
         if (navigator.share) {
           navigator.share({ title: "Ricetta Pizza", text: shareText, url: fullUrl }).catch(function () {});
         } else if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(fullUrl).then(function () { showToast("Link ricetta copiato!", "ok"); }).catch(function () { showToast(fullUrl, "ok"); });
+          navigator.clipboard.writeText(compatibility ? shareText : fullUrl).then(function () { showToast("Link ricetta copiato!", "ok"); }).catch(function () { showToast(shareText, "ok"); });
         } else {
-          showToast("Link pronto: " + fullUrl, "ok");
+          showToast("Link pronto: " + shareText, "ok");
         }
         haptic("click");
         return;
@@ -1524,6 +1541,11 @@
 
     var PIZZA_CHANGELOG = [
       {
+        version: "v1.7.8",
+        date: "24/12/2026",
+        items: ["Link ricetta: Pala con dimensioni e densità esatte, nomi e W delle miscele da Android. I link estesi richiedono una versione compatibile."]
+      },
+      {
         version: "v1.7.7",
         date: "Oggi",
         items: [
@@ -1632,7 +1654,8 @@
     function applyRecipeFromUrl() {
       if (typeof location === "undefined" || !location.search) return false;
       var dec = PM.decodeRecipeParams(location.search);
-      if (!dec || !dec.found || !dec.patch) return false;
+      if (!dec || !dec.found || !dec.patch) return /(?:^|[?&])r=/.test(location.search) ? "invalid" : false;
+      var previous = Object.assign({}, state);
       state.style = dec.patch.style;
       state.flour1Id = dec.patch.flour1Id;
       state.yeastMode = dec.patch.yeastMode;
@@ -1642,10 +1665,19 @@
         state.tegliaD = dec.patch.tegliaD;
         state.tegliaDensity = dec.patch.tegliaDensity;
       }
+      if (dec.patch.style === "pala") {
+        state.palaL = dec.patch.palaL;
+        state.palaW = dec.patch.palaW;
+        state.palaDensity = dec.patch.palaDensity;
+      }
+      state.doneSteps = {};
       state.tab = "dough";
-      saveState();
+      if (!saveState()) {
+        state = previous;
+        return "unsaved";
+      }
       try { history.replaceState(null, "", location.pathname); } catch (e) {}
-      return true;
+      return dec.legacyDefaults ? "legacy" : true;
     }
 
     loadAll();
@@ -1653,7 +1685,10 @@
     applyTheme();
     syncNativePrefs();
     render();
-    if (loadedFromUrl) showToast("Ricetta caricata dal link!", "ok");
+    if (loadedFromUrl === "invalid") showToast("Ricetta non caricata: link non valido o non compatibile.", "err");
+    else if (loadedFromUrl === "unsaved") showToast("Ricetta non caricata: salvataggio non riuscito.", "err");
+    else if (loadedFromUrl === "legacy") showToast("Ricetta dal vecchio link: alcuni dati farina non erano inclusi. Verifica nome e forza W.", "err");
+    else if (loadedFromUrl) showToast("Ricetta caricata dal link!", "ok");
     setTimeout(function () {
       try {
         if (localStorage.getItem("pizza-seen-version") !== APP_VER) openChangelogModal();
