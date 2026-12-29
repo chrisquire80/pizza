@@ -29,7 +29,7 @@ with sync_playwright() as pw:
         context = browser.new_context()
         context.route('**/*', lambda route: route.continue_() if route.request.url.startswith(base) else route.abort())
         context.add_init_script('''(() => {
-          localStorage.setItem('pizza-seen-version','v1.7.8');
+          localStorage.setItem('pizza-seen-version','v1.7.9');
           Object.defineProperty(navigator, 'share', { configurable: true, value: data => { window.lastShare = data; return Promise.resolve(); }});
         })()''')
         if seed:
@@ -60,8 +60,8 @@ with sync_playwright() as pw:
     assert 'richiede Pizza Android 1.7.19 o Web 1.7.8' in data['text'] and 'Farina B W350' in data['text']
     page.evaluate('navigator.serviceWorker.ready')
     page.wait_for_function('!!navigator.serviceWorker.controller')
-    cached = page.evaluate("async () => (await (await caches.open('pizza-shell-v1.7.8')).keys()).map(x=>x.url)")
-    assert any('pizza-math.js?v=1.7.8' in asset for asset in cached), cached
+    cached = page.evaluate("async () => (await (await caches.open('pizza-shell-v1.7.9')).keys()).map(x=>x.url)")
+    assert any('pizza-math.js?v=1.7.9' in asset for asset in cached), cached
     ctx.set_offline(True)
     page.goto(base)
     pala(page)

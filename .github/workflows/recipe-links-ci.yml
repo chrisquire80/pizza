@@ -23,3 +23,5 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Local-only browser test
         run: python test/recipe-links-e2e.py
+      - name: Diary and backup storage regressions
+        run: python test/diary-storage-e2e.py
