@@ -8,7 +8,7 @@
   <title>Pizza · Napoletana Coach</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
-  <script src="./assets/pizza-math.js?v=1.7.8"></script>
+  <script src="./assets/pizza-math.js?v=1.7.9"></script>
   <style>
     :root {
       --bg: #0b0807;
@@ -293,7 +293,7 @@
   <script>
   (function () {
     "use strict";
-    var APP_VER = "v1.7.8";
+    var APP_VER = "v1.7.9";
     var PM = window.PizzaMath;
     var KEY_STATE = "pizza-state-v1";
     var KEY_DIARY = "pizza-diary-v1";
@@ -357,8 +357,11 @@
       keepScreenOn: false
     };
     var diary = [];
-    var diaryDraft = { title: "", rating: 5, crust: 5, bake: 5, digest: 5, note: "", photo: "" };
+    var diaryDraft = { title: null, rating: 5, crust: 5, bake: 5, digest: 5, note: "", photo: "" };
     var notice = { text: "", kind: "", scope: "" };
+    var lastSavedState = null;
+    var stateSaveError = "";
+    var recoveryError = "";
     function noticeBanner(scope) {
       if (!notice.text || (notice.scope || "") !== scope) return "";
       return '<p class="banner ' + notice.kind + '">' + esc(notice.text) + '</p>';
@@ -388,6 +391,7 @@
       // Il tab non sopravvive a un avvio o a Ricarica interfaccia: si riparte da Impasto.
       // Un link ricetta può cambiarlo subito dopo. Widget e notifiche non indicano un tab.
       state.tab = "dough";
+      lastSavedState = JSON.parse(serializeState(state));
       // Se la prima infornata salvata e' passata, spostala in avanti
       // mantenendo l'ora, cosi' la timeline non resta su date vecchie.
       var bakeMs = Date.parse(state.bakeAt);
@@ -404,19 +408,107 @@
         if (Array.isArray(d)) diary = d;
       } catch (e) {}
     }
-    function saveState() {
-      var saved = false;
-      try {
-        var snap = {};
-        for (var k in state) if (Object.prototype.hasOwnProperty.call(state, k) && k !== "tab") snap[k] = state[k];
-        localStorage.setItem(KEY_STATE, JSON.stringify(snap));
-        saved = true;
-      } catch (e) {}
-      syncNativePrefs();
-      return saved;
+    function serializeState(value) {
+      var snap = {};
+      Object.keys(value).forEach(function (k) { if (k !== "tab") snap[k] = value[k]; });
+      return JSON.stringify(snap);
     }
-    function saveDiary() {
-      try { localStorage.setItem(KEY_DIARY, JSON.stringify(diary)); } catch (e) {}
+    function saveState() {
+      var currentTab = state.tab;
+      try {
+        if (recoveryError) throw new Error("Ripristino parziale");
+        var raw = serializeState(state);
+        localStorage.setItem(KEY_STATE, raw);
+        lastSavedState = JSON.parse(raw);
+        stateSaveError = "";
+      } catch (e) {
+        // Keep the last confirmed settings, including nested recipe and preset data.
+        if (lastSavedState) state = Object.assign(JSON.parse(JSON.stringify(lastSavedState)), { tab: currentTab });
+        stateSaveError = "Modifica non salvata. Verifica lo spazio di archiviazione e riprova.";
+        showToast(stateSaveError, "err");
+        return false;
+      }
+      syncNativePrefs();
+      return true;
+    }
+    function saveDiary(candidate) {
+      try {
+        if (recoveryError) throw new Error("Ripristino parziale");
+        localStorage.setItem(KEY_DIARY, JSON.stringify(candidate));
+        diary = candidate;
+        return true;
+      } catch (e) { return false; }
+    }
+
+    function isRecord(value) {
+      return !!value && typeof value === "object" && !Array.isArray(value);
+    }
+    function matchesBackupShape(value, sample) {
+      if (Array.isArray(sample)) return Array.isArray(value);
+      if (isRecord(sample)) {
+        return isRecord(value) && Object.keys(value).every(function (key) {
+          if (key === "__proto__" || key === "constructor" || key === "prototype") return false;
+          return !Object.prototype.hasOwnProperty.call(sample, key) || matchesBackupShape(value[key], sample[key]);
+        });
+      }
+      return typeof value === typeof sample && (typeof value !== "number" || Number.isFinite(value));
+    }
+    function validDiaryEntry(item) {
+      if (!isRecord(item) || typeof item.id !== "string" || typeof item.title !== "string") return false;
+      if (item.photo != null && typeof item.photo !== "string") return false;
+      if (item.photo && !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(item.photo)) return false;
+      return ["rating", "crust", "bake", "digest", "hydration", "totalHours", "balls", "ballWeight", "flour", "water", "freshYeastG"].every(function (key) {
+        return item[key] == null || (typeof item[key] === "number" && Number.isFinite(item[key]));
+      }) && (item.recipeSnapshot == null || matchesBackupShape(item.recipeSnapshot, state.recipe));
+    }
+    function backupCandidate(parsed) {
+      if (!isRecord(parsed) || !isRecord(parsed.state) || !isRecord(parsed.state.recipe) ||
+          !Array.isArray(parsed.diary) || !matchesBackupShape(parsed.state, state) ||
+          !["balls", "ballWeight", "hydration", "saltPct", "taHours", "tcHours"].every(function (key) {
+            return typeof parsed.state.recipe[key] === "number" && Number.isFinite(parsed.state.recipe[key]);
+          }) || !parsed.diary.every(validDiaryEntry)) return null;
+      var candidate = Object.assign({}, state, parsed.state, { tab: state.tab });
+      candidate.recipe = Object.assign({}, PM.PRESETS[0], parsed.state.recipe);
+      if (!candidate.customPresets.every(function (preset) {
+        return isRecord(preset) && typeof preset.id === "string" && typeof preset.name === "string" &&
+          matchesBackupShape(preset.recipe, state.recipe);
+      }) || !candidate.extraTimers.every(function (t) {
+        return isRecord(t) && typeof t.id === "string" && typeof t.label === "string" &&
+          Number.isFinite(t.endAt) && typeof t.done === "boolean";
+      })) return null;
+      return { state: candidate, diary: parsed.diary };
+    }
+    // localStorage writes a single key atomically. Stage both snapshots before changing either;
+    // if the second write fails, restore the first key byte-for-byte, including prior absence.
+    function restoreBackup(candidate) {
+      var oldStateRaw, nextRaw, stateWritten = false;
+      try {
+        oldStateRaw = localStorage.getItem(KEY_STATE);
+        localStorage.getItem(KEY_DIARY); // verify storage is accessible before any write
+        nextRaw = serializeState(candidate.state);
+        var nextDiaryRaw = JSON.stringify(candidate.diary);
+        localStorage.setItem(KEY_STATE, nextRaw);
+        stateWritten = true;
+        localStorage.setItem(KEY_DIARY, nextDiaryRaw);
+      } catch (e) {
+        if (stateWritten) {
+          try {
+            if (oldStateRaw === null) localStorage.removeItem(KEY_STATE);
+            else localStorage.setItem(KEY_STATE, oldStateRaw);
+          } catch (rollbackError) {
+            recoveryError = "Ripristino parziale: non è stato possibile ripristinare le impostazioni precedenti sul dispositivo. I dati precedenti sono ancora aperti: esporta subito un backup da Altro, non ricaricare l’app e riprova l’importazione dopo aver verificato lo spazio.";
+            return false;
+          }
+        }
+        return false;
+      }
+      state = candidate.state;
+      diary = candidate.diary;
+      lastSavedState = JSON.parse(nextRaw);
+      recoveryError = "";
+      stateSaveError = "";
+      syncNativePrefs();
+      return true;
     }
 
     function applyTheme() {
@@ -914,7 +1006,7 @@
 
       return '<article class="card"><h2>Registra pizzata</h2>' +
         '<p class="muted">Salva ricetta corrente (' + d.balls + '×' + d.ballWeight + 'g · ' + d.hydration + '% idro · ' + d.totalHours + 'h) 100% in locale.</p>' +
-        '<div class="field"><label>Titolo</label><input type="text" id="diaryTitle" value="' + esc(diaryDraft.title || (state.style === "teglia" ? "Teglia Romana" : (PM.PRESETS.find(function (p) { return p.id === state.presetId; }) || { name: "Napoletana" }).name)) + '"></div>' +
+        '<div class="field"><label>Titolo</label><input type="text" id="diaryTitle" value="' + esc(diaryDraft.title != null ? diaryDraft.title : (state.style === "teglia" ? "Teglia Romana" : (PM.PRESETS.find(function (p) { return p.id === state.presetId; }) || { name: "Napoletana" }).name)) + '"></div>' +
         '<div class="field"><label>Valutazione complessiva</label><div class="stars">' + starBtns + '</div></div>' +
         '<div class="sub-ratings">' + subStarRow("crust", "Cornicione") + subStarRow("bake", "Cottura") + subStarRow("digest", "Digeribilità") + '</div>' +
         '<div class="field"><label>Note (alveolatura, stesura, condimenti)</label><textarea id="diaryNote" rows="2" placeholder="Es. Cornicione leggero, cottura 75s a 450°C">' + esc(diaryDraft.note) + '</textarea></div>' +
@@ -1013,7 +1105,8 @@
       else if (state.tab === "shop") html = paintShopTab();
       else if (state.tab === "diary") html = paintDiaryTab();
       else html = paintSettingsTab();
-      app.innerHTML = html;
+      app.innerHTML = (recoveryError ? '<p class="banner err" role="alert">' + esc(recoveryError) + '</p>' :
+        (stateSaveError ? '<p class="banner err" role="alert">' + esc(stateSaveError) + '</p>' : "")) + html;
       var tabs = document.querySelectorAll(".tab-btn");
       for (var i = 0; i < tabs.length; i++) {
         tabs[i].setAttribute("aria-current", tabs[i].getAttribute("data-tab") === state.tab ? "page" : "false");
@@ -1132,7 +1225,7 @@
           state.recipe.hydration = flRec.recHydro;
           state.recipe.oilPct = flRec.oilRec;
           state.recipe.flour1Pct = 100;
-          saveState(); haptic("click"); render();
+          if (!saveState()) { render(); return; } haptic("click"); render();
           showToast("Impostati " + flRec.recHydro + "% idro + " + fmtNum(flRec.oilRec) + "% olio per " + flRec.name, "ok");
         }
         return;
@@ -1259,7 +1352,9 @@
         var label = now.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
         var titleEl = document.getElementById("diaryTitle");
         var noteEl = document.getElementById("diaryNote");
-        diary.unshift({
+        diaryDraft.title = titleEl ? titleEl.value : diaryDraft.title;
+        diaryDraft.note = noteEl ? noteEl.value : diaryDraft.note;
+        var entry = {
           id: "p-" + Date.now(),
           dateIso: iso,
           dateLabel: label,
@@ -1277,9 +1372,13 @@
           bakeTempC: state.recipe.bakeTempC || 450,
           flourLabel: dS.blend.f1Name + " W" + dS.blend.avgW,
           recipeSnapshot: Object.assign({}, state.recipe)
-        });
-        saveDiary();
-        diaryDraft = { title: "", rating: 5, crust: 5, bake: 5, digest: 5, note: "", photo: "" };
+        };
+        if (!saveDiary([entry].concat(diary))) {
+          notice = { text: "Pizzata non salvata: titolo, note e foto conservati. Verifica lo spazio di archiviazione e riprova.", kind: "err" };
+          showToast(notice.text, "err");
+          render(); return;
+        }
+        diaryDraft = { title: null, rating: 5, crust: 5, bake: 5, digest: 5, note: "", photo: "" };
         notice = { text: "Pizzata salvata nel diario!", kind: "ok" }; showToast("🍕 Pizzata salvata nel diario!", "ok");
         haptic("heavy");
         render(); return;
@@ -1303,12 +1402,25 @@
       }
       if (act === "diary-repeat") {
         var it3 = diary[Number(btn.getAttribute("data-idx"))];
-        if (it3 && it3.recipeSnapshot) { state.recipe = Object.assign({}, state.recipe, it3.recipeSnapshot); state.tab = "dough"; saveState(); haptic("click"); render(); }
+        if (it3 && it3.recipeSnapshot) {
+          state.recipe = Object.assign({}, state.recipe, it3.recipeSnapshot);
+          if (saveState()) { state.tab = "dough"; haptic("click"); }
+          render();
+        }
         return;
       }
       if (act === "diary-delete") {
-        diary.splice(Number(btn.getAttribute("data-idx")), 1);
-        saveDiary(); render(); return;
+        var idx = Number(btn.getAttribute("data-idx"));
+        if (!Number.isInteger(idx) || idx < 0 || idx >= diary.length) return;
+        var nextDiary = diary.slice();
+        nextDiary.splice(idx, 1);
+        if (!saveDiary(nextDiary)) {
+          notice = { text: "Pizzata non eliminata: il diario è invariato. Verifica lo spazio di archiviazione e riprova.", kind: "err" };
+          showToast(notice.text, "err");
+        } else {
+          notice = { text: "Pizzata eliminata dal diario.", kind: "ok" };
+        }
+        render(); return;
       }
       if (act === "toggle-friday" || act === "friday-hour") {
         var nFr = native();
@@ -1339,7 +1451,7 @@
         });
         state.customPresets = state.customPresets.slice(0, 12);
         state.presetId = cid;
-        saveState(); haptic("click"); render();
+        if (!saveState()) { render(); return; } haptic("click"); render();
         showToast("⭐ Preset «" + cname + "» salvato!", "ok");
         return;
       }
@@ -1358,7 +1470,7 @@
           state.style = cp2.style || "napoletana";
           if (cp2.flour1Id) state.flour1Id = cp2.flour1Id;
           state.recipe = Object.assign({}, cp2.recipe);
-          saveState(); haptic("click"); render();
+          if (!saveState()) { render(); return; } haptic("click"); render();
           showToast("Caricato preset «" + cp2.name + "»", "ok");
         }
         return;
@@ -1368,7 +1480,7 @@
         var mLbl = btn.getAttribute("data-label") || "Timer";
         if (!Array.isArray(state.extraTimers)) state.extraTimers = [];
         state.extraTimers.push({ id: "mt-" + Date.now() + "-" + Math.floor(Math.random() * 99), label: mLbl, endAt: Date.now() + mSec * 1000, done: false });
-        saveState(); haptic("click"); render();
+        if (!saveState()) { render(); return; } haptic("click"); render();
         showToast("⏱ Timer «" + mLbl + "» avviato!", "ok");
         return;
       }
@@ -1459,7 +1571,8 @@
       if (ev.target.classList && ev.target.classList.contains("temp-inp")) {
         if (!state.tempLog) state.tempLog = {};
         state.tempLog[ev.target.getAttribute("data-tkey")] = ev.target.value;
-        saveState(); return;
+        if (!saveState()) render();
+        return;
       }
       if (ev.target.id === "bakeAtInput") {
         state.bakeAt = ev.target.value;
@@ -1487,15 +1600,21 @@
       if (ev.target.id === "backupImport" && ev.target.files && ev.target.files[0]) {
         var r2 = new FileReader();
         r2.onload = function (e) {
-          try {
-            var parsed = JSON.parse(e.target.result);
-            if (parsed.state) state = Object.assign(state, parsed.state);
-            if (Array.isArray(parsed.diary)) diary = parsed.diary;
-            saveState(); saveDiary(); applyTheme();
+          var candidate = null;
+          try { candidate = backupCandidate(JSON.parse(e.target.result)); } catch (err) {}
+          if (!candidate) {
+            notice = { text: "Backup JSON non valido o incompleto: esporta un backup completo e riprova.", kind: "err", scope: "backup" };
+          } else if (restoreBackup(candidate)) {
+            applyTheme();
             notice = { text: "Backup ripristinato con successo!", kind: "ok", scope: "backup" };
-          } catch (err) {
-            notice = { text: "File JSON non valido.", kind: "err", scope: "backup" };
+          } else {
+            notice = recoveryError ? { text: "", kind: "", scope: "backup" } :
+              { text: "Backup non ripristinato: diario e impostazioni precedenti conservati. Verifica lo spazio di archiviazione e riprova.", kind: "err", scope: "backup" };
           }
+          render();
+        };
+        r2.onerror = function () {
+          notice = { text: "Impossibile leggere il backup. Seleziona nuovamente il file.", kind: "err", scope: "backup" };
           render();
         };
         r2.readAsText(ev.target.files[0]);
@@ -1518,19 +1637,25 @@
     setInterval(function () {
       var list = Array.isArray(state.extraTimers) ? state.extraTimers : [];
       if (!list.length) return;
-      var now = Date.now(), changed = false;
+      var now = Date.now(), completed = [];
       for (var i = 0; i < list.length; i++) {
         if (!list[i].done && list[i].endAt <= now) {
-          list[i].done = true; changed = true;
+          list[i].done = true; completed.push(list[i].id);
           haptic("heavy");
           showToast("⏱ Timer «" + list[i].label + "» completato!", "ok");
         }
       }
-      if (changed) saveState();
+      if (completed.length && !saveState()) {
+        (state.extraTimers || []).forEach(function (t) {
+          if (completed.indexOf(t.id) >= 0) t.done = true;
+        });
+      }
       var box = document.getElementById("multiTimersBox");
       if (box) box.innerHTML = renderMultiTimersInner();
     }, 1000);
     document.addEventListener("input", function (ev) {
+      if (ev.target && ev.target.id === "diaryTitle") diaryDraft.title = ev.target.value;
+      if (ev.target && ev.target.id === "diaryNote") diaryDraft.note = ev.target.value;
       if (ev.target && ev.target.id === "diarySearchInput") {
         state.diaryQuery = ev.target.value || "";
         render();
@@ -1540,6 +1665,11 @@
     });
 
     var PIZZA_CHANGELOG = [
+      {
+        version: "v1.7.9",
+        date: "29/12/2026",
+        items: ["Diario e backup: salvataggi verificati, recupero degli errori di archiviazione senza perdere la bozza, e ripristino protetto."]
+      },
       {
         version: "v1.7.8",
         date: "24/12/2026",
